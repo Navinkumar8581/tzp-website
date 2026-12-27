@@ -1,0 +1,197 @@
+﻿import { useEffect, useState } from 'react';
+import { Trash2, Upload } from 'lucide-react';
+import { apiRequest } from '../../services/apiClient';
+import { GALLERY_CATEGORIES } from '../../services/constants';
+import type { GalleryCategory, GalleryItem } from '../../types';
+import { EmptyState, ErrorBanner, LoadingState, SuccessBanner } from '../../components/common/StateViews';
+import { usePageMeta } from '../../hooks/usePageMeta';
+
+export function AdminGalleryPage() {
+  const [items, setItems] = useState<GalleryItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  const [file, setFile] = useState<File | null>(null);
+  const [title, setTitle] = useState('');
+  const [caption, setCaption] = useState('');
+  const [category, setCategory] = useState<GalleryCategory>('Institute');
+  const [altText, setAltText] = useState('');
+  const [status, setStatus] = useState<'draft' | 'published'>('published');
+  const [uploading, setUploading] = useState(false);
+
+  usePageMeta('Manage Gallery');
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const res = await apiRequest<GalleryItem[]>('/admin/gallery');
+      setItems(res.data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gallery load failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const handleUpload = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!file) {
+      setError('कृपया एक image फ़ाइल चुनें।');
+      return;
+    }
+    setUploading(true);
+    setError('');
+    setSuccess('');
+
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('title', title);
+    fd.append('caption', caption);
+    fd.append('category', category);
+    fd.append('alt_text', altText || title);
+    fd.append('status', status);
+
+    try {
+      await apiRequest('/admin/gallery', { method: 'POST', body: fd });
+      setSuccess('फ़ोटो सफलतापूर्वक अपलोड हो गई।');
+      setFile(null);
+      setTitle('');
+      setCaption('');
+      setAltText('');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Upload failed');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const toggleStatus = async (item: GalleryItem) => {
+    const next = item.status === 'published' ? 'draft' : 'published';
+    try {
+      await apiRequest(`/admin/gallery/${item.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          title: item.title,
+          caption: item.caption,
+          category: item.category,
+          alt_text: item.alt_text,
+          sort_order: item.sort_order ?? 0,
+          status: next,
+        }),
+      });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Update failed');
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!window.confirm('क्या आप इस फ़ोटो को स्थायी रूप से हटाना चाहते हैं?')) return;
+    try {
+      await apiRequest(`/admin/gallery/${id}`, { method: 'DELETE' });
+      setSuccess('फ़ोटो हटा दी गई।');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Delete failed');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-extrabold text-[#171717]">Gallery Management</h1>
+        <p className="text-sm text-slate-600">फ़ोटो Backblaze B2 (या dev में local storage) में और metadata MySQL में सुरक्षित रहता है।</p>
+      </div>
+
+      {error && <ErrorBanner message={error} />}
+      {success && <SuccessBanner message={success} />}
+
+      <form onSubmit={(e) => void handleUpload(e)} className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+        <h2 className="text-lg font-extrabold text-[#171717]">Upload Gallery Image</h2>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label className="block text-xs font-bold mb-1">Image File (JPG/PNG/WebP/GIF, max 5MB) *</label>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              onChange={(e) => setFile(e.target.files?.[0] || null)}
+              className="w-full text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold mb-1">Category *</label>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value as GalleryCategory)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
+            >
+              {GALLERY_CATEGORIES.filter((c) => c !== 'All').map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-bold mb-1">Title *</label>
+            <input required value={title} onChange={(e) => setTitle(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="block text-xs font-bold mb-1">Alt Text (Accessibility) *</label>
+            <input required value={altText} onChange={(e) => setAltText(e.target.value)} placeholder="तस्वीर का संक्षिप्त विवरण" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="block text-xs font-bold mb-1">Caption (Optional)</label>
+            <input value={caption} onChange={(e) => setCaption(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label className="block text-xs font-bold mb-1">Visibility</label>
+            <select value={status} onChange={(e) => setStatus(e.target.value as 'draft' | 'published')} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="published">Published</option>
+              <option value="draft">Draft</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" disabled={uploading} className="inline-flex items-center gap-2 rounded-xl bg-[#F4510B] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#D94506] disabled:opacity-60">
+          <Upload className="h-4 w-4" />
+          {uploading ? 'Uploading...' : 'Upload Image'}
+        </button>
+      </form>
+
+      {loading ? (
+        <LoadingState />
+      ) : items.length === 0 ? (
+        <EmptyState title="कोई गैलरी आइटम नहीं" description="ऊपर दिए गए फ़ॉर्म से पहली तस्वीर अपलोड करें।" />
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map((item) => (
+            <div key={item.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <img src={item.url} alt={item.alt_text} className="h-44 w-full object-cover" />
+              <div className="p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase text-[#F4510B]">{item.category}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${item.status === 'published' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}`}>
+                    {item.status}
+                  </span>
+                </div>
+                <h3 className="font-bold text-sm text-[#171717] truncate">{item.title}</h3>
+                <div className="flex gap-2 pt-2">
+                  <button type="button" onClick={() => void toggleStatus(item)} className="flex-1 rounded-lg border border-slate-300 py-1.5 text-xs font-bold hover:bg-slate-50">
+                    {item.status === 'published' ? 'Unpublish' : 'Publish'}
+                  </button>
+                  <button type="button" onClick={() => void handleDelete(item.id)} className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50">
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

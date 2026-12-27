@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+Disallow: /admission/acknowledgement
+
+Sitemap: https://your-tzp-domain.web.app/sitemap.xml

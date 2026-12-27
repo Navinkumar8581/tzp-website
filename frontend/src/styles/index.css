@@ -1,0 +1,268 @@
+﻿@import "tailwindcss";
+
+@theme {
+  --color-tzp-orange: #F4510B;
+  --color-tzp-orange-hover: #D94506;
+  --color-tzp-orange-light: #FF7A00;
+  --color-tzp-yellow: #FFC928;
+  --color-tzp-cream: #FFF8EB;
+  --color-tzp-charcoal: #171717;
+  --color-tzp-grey: #F4F4F5;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+}
+
+.tzp-hero-dots {
+  background-image: radial-gradient(rgba(234, 88, 12, 0.11) 1.25px, transparent 1.25px);
+  background-size: 22px 22px;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    color: #171717;
+    background-color: #ffffff;
+    overflow-x: hidden;
+  }
+
+  body {
+    overflow-x: hidden;
+    background-color: #ffffff;
+    color: #171717;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  *:focus-visible {
+    outline: 2px solid #F4510B;
+    outline-offset: 2px;
+  }
+}
+
+.tzp-container {
+  width: 100%;
+  max-width: 80rem;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+@media (min-width: 640px) {
+  .tzp-container {
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .tzp-container {
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
+}
+
+/* =====================================================================
+   DARK MODE — Charcoal Surfaces + Crisp Orange/Yellow Accents
+   Every active pill/button retains strong contrast in ALL states!
+   ===================================================================== */
+html.dark,
+html.dark body {
+  background-color: #121212 !important;
+  color: #f5f5f5 !important;
+}
+
+html.dark header {
+  background-color: #1a1a1a !important;
+  border-color: #2e2e2e !important;
+}
+
+html.dark header .border-neutral-200,
+html.dark header .border-neutral-300 {
+  border-color: #363636 !important;
+}
+
+/* Keep active nav tab & primary orange buttons razor-sharp in Dark Mode */
+html.dark .tzp-nav-active,
+html.dark .tzp-nav-active:hover,
+html.dark .tzp-nav-active:focus,
+html.dark .tzp-nav-active:active,
+html.dark .tzp-cta-btn,
+html.dark .tzp-cta-btn:hover,
+html.dark .tzp-cta-btn:active {
+  background-color: #F4510B !important;
+  color: #ffffff !important;
+}
+
+html.dark .tzp-nav-link {
+  color: #e8e8e8 !important;
+  background-color: transparent !important;
+}
+
+html.dark .tzp-nav-link:hover,
+html.dark .tzp-nav-link:focus {
+  background-color: #2a2a2a !important;
+  color: #FFC928 !important;
+}
+
+html.dark .tzp-theme-btn {
+  background-color: #242424 !important;
+  border-color: #3d3d3d !important;
+  color: #FFC928 !important;
+}
+
+/* Main surfaces */
+html.dark .bg-white {
+  background-color: #1c1c1c !important;
+}
+
+html.dark .bg-\[\#FFF8EB\],
+html.dark .bg-\[\#FFF8EB\]\/60,
+html.dark .bg-\[\#FFF8EB\]\/70,
+html.dark .bg-\[\#FFF8EB\],
+html.dark .bg-\[\#FFF8EB\]\/60,
+html.dark .bg-\[\#FFF8EB\]\/70,
+html.dark .bg-\[\#FFF9E0\] {
+  background-color: #241f18 !important;
+}
+
+html.dark .bg-\[\#EEF6FF\] {
+  background-color: #1b222e !important;
+}
+
+html.dark .bg-\[\#FFF2EA\] {
+  background-color: #281d18 !important;
+}
+
+html.dark .bg-\[\#ECFBF2\] {
+  background-color: #19261e !important;
+}
+
+html.dark .bg-\[\#F5F5F5\],
+html.dark .bg-\[\#F5F5F5\]\/60,
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/60,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-100,
+html.dark .bg-neutral-50,
+html.dark .bg-neutral-100 {
+  background-color: #222222 !important;
+}
+
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-\[\#FFF8EB\]:hover,
+html.dark .hover\:bg-\[\#FFF8EB\]\/60:hover,
+html.dark .hover\:bg-neutral-100:hover {
+  background-color: #2d2d2d !important;
+}
+
+/* Preserve white background ONLY on actual logo image boxes for clean emblem edges */
+html.dark img[alt*="Logo"] {
+  background-color: #ffffff !important;
+}
+
+/* Orange CTA buttons & badges stay solid orange with white text */
+html.dark .bg-\[\#F4510B\],
+html.dark .bg-\[\#F4510B\] {
+  background-color: #F4510B !important;
+  color: #ffffff !important;
+}
+
+/* Typography contrast */
+html.dark .text-\[\#171717\],
+html.dark .text-\[\#171717\],
+html.dark .text-slate-900,
+html.dark .text-slate-800,
+html.dark .text-slate-700,
+html.dark .text-neutral-900,
+html.dark .text-neutral-800,
+html.dark .text-neutral-700 {
+  color: #f3f3f3 !important;
+}
+
+html.dark .text-neutral-600,
+html.dark .text-neutral-500,
+html.dark .text-slate-600,
+html.dark .text-slate-500 {
+  color: #b5b5b5 !important;
+}
+
+/* Borders & dividers */
+html.dark .border-neutral-200,
+html.dark .border-neutral-300,
+html.dark .border-neutral-100,
+html.dark .border-slate-200,
+html.dark .border-slate-300,
+html.dark .border-slate-100,
+html.dark .border-\[\#F2E2C4\],
+html.dark .border-\[\#F5E1A4\],
+html.dark .border-\[\#CFE3FC\],
+html.dark .border-\[\#FBD4BD\],
+html.dark .border-\[\#C6ECD5\] {
+  border-color: #333333 !important;
+}
+
+html.dark .divide-neutral-200 > :not(:first-child),
+html.dark .divide-slate-100 > :not(:first-child) {
+  border-color: #333333 !important;
+}
+
+/* Form controls */
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #262626 !important;
+  color: #f5f5f5 !important;
+  border-color: #424242 !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #8f8f8f !important;
+}
+
+/* Bottom mobile bar */
+html.dark nav.fixed {
+  background-color: #1a1a1a !important;
+  border-color: #2e2e2e !important;
+}
+
+/* Status pills readability */
+html.dark .bg-red-50 {
+  background-color: #3a1a1a !important;
+  border-color: #6b2929 !important;
+  color: #fca5a5 !important;
+}
+
+html.dark .bg-emerald-50 {
+  background-color: #143326 !important;
+  border-color: #245c43 !important;
+  color: #86efac !important;
+}
+
+html.dark .bg-amber-50 {
+  background-color: #332914 !important;
+  border-color: #665022 !important;
+  color: #fcd34d !important;
+}
+
+@keyframes tzpSlideProgress {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
+html.dark .tzp-hero-dots {
+  background-image: radial-gradient(rgba(251, 191, 36, 0.08) 1.25px, transparent 1.25px);
+}
+
+/* Soft dark-mode gradient overrides for HeroHighlightSlider */
+html.dark .from-\[\#FFF8EB\],
+html.dark .from-\[\#FFF8EB\],
+html.dark .from-\[\#ECFBF2\],
+html.dark .from-\[\#EEF6FF\] {
+  --tw-gradient-from: #241f18 !important;
+}
+
+html.dark .to-\[\#FFFFFF\] {
+  --tw-gradient-to: #1c1c1c !important;
+}

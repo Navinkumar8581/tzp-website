@@ -1,0 +1,21 @@
+# Security Checklist — Tech Zen पाठशाला (TZP)
+
+- [x] **Admin-only login** — No public registration, no teacher/student/parent roles.
+- [x] **Strong password hashing** — `bcryptjs` (cost 12); zero hardcoded passwords.
+- [x] **Bootstrap script** — `npm run admin:bootstrap` reads env or prompts interactively.
+- [x] **HttpOnly session cookies + CSRF** — Double-submit `tzp_csrf_token` cookie verified via `crypto.timingSafeEqual` on `X-CSRF-Token`.
+- [x] **No long-lived tokens in `localStorage`** — Auth stays in HttpOnly cookies.
+- [x] **Server-side authorization** — Every `/api/v1/admin/*` route enforces `requireAdminAuth` and `requireCsrf`.
+- [x] **Parameterized SQL queries** — `mysql2/promise` prepared parameters everywhere (no string concatenation).
+- [x] **Input validation** — Zod schemas on frontend and backend.
+- [x] **Rate limiting** — Dedicated limits on `/api/v1/auth/login` and `/api/v1/public/admissions`.
+- [x] **Spam protection** — Honeypot field + duplicate submission fingerprint window (10 min).
+- [x] **No applicant data exposure** — Zero public `GET` routes for admission records.
+- [x] **CSV formula-injection protection** — Admin CSV export prefixes `= + - @` values safely.
+- [x] **File upload hardening** — MIME allowlist, extension allowlist, magic-byte signature verification, safe UUID object keys, size limits.
+- [x] **Backblaze B2 key isolation** — B2 credentials never leave backend environment variables.
+- [x] **Security headers & strict CORS** — `helmet` + allowlisted `ALLOWED_ORIGINS`.
+- [x] **Audit trail** — Key admin events logged to `activity_logs`.
+- [ ] **Pre-launch step:** Upgrade `multer` to v2.x and re-run `npm audit` on both `frontend` and `backend`.
+- [ ] **Pre-launch step:** Enable HTTPS (`COOKIE_SECURE=true`), TLS MySQL (`DB_SSL=true`), and replace placeholder `.env` secrets.
+- [ ] **Pre-launch step:** Review draft Privacy Policy & Terms text with institute management.

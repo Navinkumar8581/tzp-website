@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 380" fill="none" role="img" aria-label="Tech Zen Pathshala — Computer Classes and School Coaching Institute">
+  <defs>
+    <linearGradient id="tzpHeroBg" x1="0" y1="0" x2="800" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#071A3D"/>
+      <stop offset="50%" stop-color="#0D285B"/>
+      <stop offset="100%" stop-color="#071A3D"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="380" rx="22" fill="url(#tzpHeroBg)"/>
+
+  <!-- Soft accent lights -->
+  <circle cx="150" cy="70" r="110" fill="#08C7E8" opacity="0.14"/>
+  <circle cx="650" cy="310" r="130" fill="#FF7900" opacity="0.15"/>
+  <circle cx="400" cy="190" r="90" fill="#FFD21A" opacity="0.06"/>
+
+  <!-- Subtle grid -->
+  <g opacity="0.08" stroke="#08C7E8" stroke-width="1">
+    <path d="M0 95H800M0 190H800M0 285H800"/>
+    <path d="M200 0V380M400 0V380M600 0V380"/>
+  </g>
+
+  <!-- Center Divider -->
+  <line x1="400" y1="42" x2="400" y2="316" stroke="#FFFFFF" stroke-opacity="0.15" stroke-width="2" stroke-dasharray="6 6"/>
+
+  <!-- LEFT HALF: COMPUTER CLASSES -->
+  <g>
+    <rect x="44" y="42" width="320" height="270" rx="20" fill="#FFFFFF" fill-opacity="0.07" stroke="#08C7E8" stroke-opacity="0.35"/>
+
+    <!-- Icon pill -->
+    <rect x="68" y="64" width="150" height="28" rx="14" fill="#08C7E8" fill-opacity="0.2"/>
+    <text x="84" y="83" fill="#08C7E8" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="800">COMPUTER LAB</text>
+
+    <!-- Laptop Graphic -->
+    <rect x="114" y="114" width="180" height="106" rx="12" fill="#FFFFFF"/>
+    <rect x="126" y="126" width="156" height="82" rx="7" fill="#071A3D"/>
+    <circle cx="140" cy="139" r="3.5" fill="#FF7900"/>
+    <circle cx="152" cy="139" r="3.5" fill="#FFD21A"/>
+    <circle cx="164" cy="139" r="3.5" fill="#08C7E8"/>
+    <rect x="140" y="154" width="70" height="7" rx="3.5" fill="#08C7E8"/>
+    <rect x="140" y="168" width="110" height="6" rx="3" fill="#FFFFFF" opacity="0.65"/>
+    <rect x="140" y="180" width="54" height="6" rx="3" fill="#FFD21A"/>
+    <rect x="200" y="180" width="60" height="6" rx="3" fill="#FF7900"/>
+    <path d="M96 226H312L302 238H106L96 226Z" fill="#CBD5E1"/>
+
+    <text x="204" y="268" text-anchor="middle" fill="#FFFFFF" font-family="Plus Jakarta Sans, sans-serif" font-size="19" font-weight="800">Computer Courses</text>
+    <text x="204" y="292" text-anchor="middle" fill="#CBD5E1" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="600">ADCA • DCA • Tally • Web • Coding • AI</text>
+  </g>
+
+  <!-- RIGHT HALF: SCHOOL COACHING -->
+  <g>
+    <rect x="436" y="42" width="320" height="270" rx="20" fill="#FFFFFF" fill-opacity="0.07" stroke="#FF7900" stroke-opacity="0.4"/>
+
+    <!-- Icon pill -->
+    <rect x="460" y="64" width="166" height="28" rx="14" fill="#FF7900" fill-opacity="0.22"/>
+    <text x="476" y="83" fill="#FFD21A" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="800">SCHOOL COACHING</text>
+
+    <!-- Books + Cap Graphic -->
+    <g transform="translate(506, 112)">
+      <!-- Open Notebook / Book -->
+      <rect x="10" y="48" width="76" height="68" rx="8" fill="#FFFFFF"/>
+      <rect x="94" y="48" width="76" height="68" rx="8" fill="#FFF7ED"/>
+      <rect x="24" y="64" width="48" height="6" rx="3" fill="#071A3D" opacity="0.2"/>
+      <rect x="24" y="78" width="40" height="6" rx="3" fill="#FF7900"/>
+      <rect x="24" y="92" width="46" height="6" rx="3" fill="#071A3D" opacity="0.15"/>
+      <rect x="108" y="64" width="48" height="6" rx="3" fill="#071A3D" opacity="0.2"/>
+      <rect x="108" y="78" width="44" height="6" rx="3" fill="#08C7E8"/>
+      <rect x="108" y="92" width="36" height="6" rx="3" fill="#071A3D" opacity="0.15"/>
+      <!-- Graduation Cap -->
+      <polygon points="90,6 150,28 90,48 30,28" fill="#FFD21A"/>
+      <rect x="64" y="34" width="52" height="16" rx="4" fill="#FF7900"/>
+      <path d="M148 29V56" stroke="#FFD21A" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="148" cy="58" r="5" fill="#FF7900"/>
+    </g>
+
+    <text x="596" y="268" text-anchor="middle" fill="#FFFFFF" font-family="Plus Jakarta Sans, sans-serif" font-size="19" font-weight="800">Class 1–10 Coaching</text>
+    <text x="596" y="292" text-anchor="middle" fill="#CBD5E1" font-family="Plus Jakarta Sans, sans-serif" font-size="12.5" font-weight="600">CBSE • Bihar Board • Olympiad</text>
+  </g>
+
+  <!-- Bottom strip -->
+  <rect x="44" y="334" width="712" height="24" rx="12" fill="#FFFFFF" fill-opacity="0.08"/>
+  <circle cx="64" cy="346" r="4" fill="#FFD21A"/>
+  <text x="78" y="350" fill="#FFFFFF" font-family="Plus Jakarta Sans, sans-serif" font-size="12" font-weight="700">Tech Zen पाठशाला (TZP)  •  Free Open Library (PDF/PPT)  •  Sherpur, Muzaffarpur</text>
+</svg>
