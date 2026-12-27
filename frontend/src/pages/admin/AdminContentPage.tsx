@@ -28,6 +28,7 @@ export function AdminContentPage() {
   const [ytTitle, setYtTitle] = useState('');
   const [ytUrl, setYtUrl] = useState('');
   const [ytCategory, setYtCategory] = useState('');
+  const [uploadingTarget, setUploadingTarget] = useState<'logo' | 'hero' | null>(null);
 
   usePageMeta('Website Content');
 
@@ -92,15 +93,18 @@ export function AdminContentPage() {
     if (!file) return;
     setError('');
     setSuccess('');
+    setUploadingTarget(target);
     const fd = new FormData();
     fd.append('target', target);
     fd.append('file', file);
     try {
       await apiRequest('/admin/content/upload-image', { method: 'POST', body: fd });
       await refreshSiteData();
-      setSuccess(target === 'logo' ? 'Official Logo अपडेट हो गया।' : 'Hero Image अपडेट हो गई।');
+      setSuccess(target === 'logo' ? 'Official Logo updated successfully!' : 'Hero Image updated successfully!');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Image upload failed');
+    } finally {
+      setUploadingTarget(null);
     }
   };
 
@@ -177,15 +181,37 @@ export function AdminContentPage() {
           <h2 className="font-extrabold text-[#171717] flex items-center gap-2">
             <Upload className="h-4 w-4 text-[#F4510B]" /> Official TZP Logo
           </h2>
-          <p className="text-xs text-slate-500">PNG/JPG/WebP अपलोड करें; यह Navbar और Footer में अपने-आप दिखेगा।</p>
-          <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => void handleImageUpload('logo', e.target.files?.[0])} className="text-xs" />
+          <p className="text-xs text-slate-500">Upload PNG/JPG/WebP; it updates Navbar and Footer automatically.</p>
+          <input
+            type="file"
+            disabled={uploadingTarget !== null}
+            accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              void handleImageUpload('logo', f);
+            }}
+            className="block w-full text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-[#F4510B] file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white cursor-pointer"
+          />
+          {uploadingTarget === 'logo' && <p className="text-xs font-bold text-[#F4510B]">Uploading logo to Backblaze B2...</p>}
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2">
           <h2 className="font-extrabold text-[#171717] flex items-center gap-2">
             <Upload className="h-4 w-4 text-[#F4510B]" /> Homepage Hero Image
           </h2>
-          <p className="text-xs text-slate-500">संस्था या कंप्यूटर लैब की उच्च गुणवत्ता वाली landscape तस्वीर अपलोड करें।</p>
-          <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => void handleImageUpload('hero', e.target.files?.[0])} className="text-xs" />
+          <p className="text-xs text-slate-500">Upload a landscape photo of your institute or computer lab.</p>
+          <input
+            type="file"
+            disabled={uploadingTarget !== null}
+            accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              void handleImageUpload('hero', f);
+            }}
+            className="block w-full text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-[#F4510B] file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white cursor-pointer"
+          />
+          {uploadingTarget === 'hero' && <p className="text-xs font-bold text-[#F4510B]">Uploading hero image to Backblaze B2...</p>}
         </div>
       </div>
 

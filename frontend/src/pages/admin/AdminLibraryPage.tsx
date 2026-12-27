@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import { Trash2, Upload, Plus } from 'lucide-react';
 import { apiRequest } from '../../services/apiClient';
 import { formatBytes } from '../../services/constants';
@@ -25,6 +25,7 @@ export function AdminLibraryPage() {
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState<'draft' | 'published'>('published');
   const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Quick subject/chapter creation
   const [newSubjectName, setNewSubjectName] = useState('');
@@ -96,18 +97,33 @@ export function AdminLibraryPage() {
 
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!file || !classId) {
-      setError('कृपया Class/Course और PDF/PPT फ़ाइल चुनें।');
-      return;
-    }
-    setUploading(true);
     setError('');
     setSuccess('');
 
+    if (!classId) {
+      setError('Please select a Class / Course first.');
+      return;
+    }
+    const cleanTitle = title.trim();
+    if (cleanTitle.length < 2) {
+      setError('Please enter a title (minimum 2 characters).');
+      return;
+    }
+    if (!file) {
+      setError('Please select a PDF, PPT, or PPTX file.');
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      setError('File size must be 20 MB or less.');
+      return;
+    }
+
+    setUploading(true);
+
     const fd = new FormData();
     fd.append('file', file);
-    fd.append('title', title);
-    fd.append('description', description);
+    fd.append('title', cleanTitle);
+    fd.append('description', description.trim());
     fd.append('track', track);
     fd.append('library_class_id', classId);
     if (subjectId) fd.append('library_subject_id', subjectId);
@@ -116,8 +132,9 @@ export function AdminLibraryPage() {
 
     try {
       await apiRequest('/admin/library/resources', { method: 'POST', body: fd });
-      setSuccess('Library संसाधन अपलोड हो गया।');
+      setSuccess('Library resource uploaded successfully to Backblaze B2!');
       setFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
       setTitle('');
       setDescription('');
       await load();
@@ -162,7 +179,7 @@ export function AdminLibraryPage() {
       {error && <ErrorBanner message={error} />}
       {success && <SuccessBanner message={success} />}
 
-      <form onSubmit={(e) => void handleUpload(e)} className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+      <form noValidate onSubmit={(e) => void handleUpload(e)} className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
         <h2 className="text-lg font-extrabold text-[#171717]">Upload PDF / PPT / PPTX Resource</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
@@ -183,8 +200,8 @@ export function AdminLibraryPage() {
           </div>
           <div>
             <label className="block text-xs font-bold mb-1">{track === 'school' ? 'Class *' : 'Course *'}</label>
-            <select required value={classId} onChange={(e) => { setClassId(e.target.value); setSubjectId(''); setChapterId(''); }} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
-              <option value="">-- चुनें --</option>
+            <select value={classId} onChange={(e) => { setClassId(e.target.value); setSubjectId(''); setChapterId(''); setError(''); }} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="">-- Select --</option>
               {filteredClasses.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
@@ -194,7 +211,7 @@ export function AdminLibraryPage() {
             <div>
               <label className="block text-xs font-bold mb-1">Subject</label>
               <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
-                <option value="">-- चुनें / नया जोड़ें --</option>
+                <option value="">-- Select / Add new --</option>
                 {filteredSubjects.map((s) => (
                   <option key={s.id} value={s.id}>{s.name}</option>
                 ))}
@@ -204,7 +221,7 @@ export function AdminLibraryPage() {
           <div>
             <label className="block text-xs font-bold mb-1">Chapter (Optional)</label>
             <select value={chapterId} onChange={(e) => setChapterId(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
-              <option value="">-- चुनें --</option>
+              <option value="">-- Select --</option>
               {filteredChapters.map((ch) => (
                 <option key={ch.id} value={ch.id}>{ch.title}</option>
               ))}
@@ -212,11 +229,26 @@ export function AdminLibraryPage() {
           </div>
           <div>
             <label className="block text-xs font-bold mb-1">Title *</label>
-            <input required value={title} onChange={(e) => setTitle(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Chapter 1 Notes" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div>
             <label className="block text-xs font-bold mb-1">File (PDF/PPT/PPTX, max 20MB) *</label>
-            <input type="file" accept=".pdf,.ppt,.pptx" onChange={(e) => setFile(e.target.files?.[0] || null)} className="w-full text-sm" />
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.ppt,.pptx,application/pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+              onChange={(e) => {
+                const selected = e.target.files?.[0] || null;
+                setFile(selected);
+                if (selected) setError('');
+              }}
+              className="block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[#F4510B] file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white cursor-pointer"
+            />
+            {file && (
+              <p className="mt-1 text-xs font-semibold text-emerald-700">
+                Selected: {file.name} ({formatBytes(file.size)})
+              </p>
+            )}
           </div>
           <div className="sm:col-span-2">
             <label className="block text-xs font-bold mb-1">Description (Optional)</label>
@@ -251,7 +283,10 @@ export function AdminLibraryPage() {
           </div>
         )}
 
-        <button type="submit" disabled={uploading} className="inline-flex items-center gap-2 rounded-xl bg-[#F4510B] px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60">
+        {error && <ErrorBanner message={error} />}
+        {success && <SuccessBanner message={success} />}
+
+        <button type="submit" disabled={uploading} className="tzp-cta-btn inline-flex items-center justify-center gap-2 rounded-xl bg-[#F4510B] px-5 py-3 text-sm font-bold text-white hover:bg-[#D94506] disabled:opacity-60 cursor-pointer w-full sm:w-auto">
           <Upload className="h-4 w-4" />
           {uploading ? 'Uploading...' : 'Upload Resource'}
         </button>

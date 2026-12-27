@@ -21,7 +21,8 @@ export const uploadImageMiddleware = multer({
   },
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
-    if (!IMAGE_MIME_TYPES.has(file.mimetype) || !IMAGE_EXTENSIONS.has(ext)) {
+    const mimeOk = IMAGE_MIME_TYPES.has(file.mimetype) || file.mimetype === 'application/octet-stream';
+    if (!mimeOk || !IMAGE_EXTENSIONS.has(ext)) {
       cb(
         new AppError(
           400,
@@ -43,7 +44,8 @@ export const uploadDocumentMiddleware = multer({
   },
   fileFilter: (_req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
-    if (!DOC_MIME_TYPES.has(file.mimetype) || !DOC_EXTENSIONS.has(ext)) {
+    const mimeOk = DOC_MIME_TYPES.has(file.mimetype) || file.mimetype === 'application/octet-stream';
+    if (!mimeOk || !DOC_EXTENSIONS.has(ext)) {
       cb(
         new AppError(
           400,

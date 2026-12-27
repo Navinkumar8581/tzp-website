@@ -1,7 +1,7 @@
-﻿import { useEffect, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import { Trash2, Upload } from 'lucide-react';
 import { apiRequest } from '../../services/apiClient';
-import { GALLERY_CATEGORIES } from '../../services/constants';
+import { GALLERY_CATEGORIES, formatBytes } from '../../services/constants';
 import type { GalleryCategory, GalleryItem } from '../../types';
 import { EmptyState, ErrorBanner, LoadingState, SuccessBanner } from '../../components/common/StateViews';
 import { usePageMeta } from '../../hooks/usePageMeta';
@@ -19,6 +19,7 @@ export function AdminGalleryPage() {
   const [altText, setAltText] = useState('');
   const [status, setStatus] = useState<'draft' | 'published'>('published');
   const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   usePageMeta('Manage Gallery');
 
@@ -40,26 +41,39 @@ export function AdminGalleryPage() {
 
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!file) {
-      setError('कृपया एक image फ़ाइल चुनें।');
-      return;
-    }
-    setUploading(true);
     setError('');
     setSuccess('');
 
+    if (!file) {
+      setError('Please select an image file (JPG, PNG, WebP, or GIF).');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Image size must be 5 MB or less.');
+      return;
+    }
+    const cleanTitle = title.trim();
+    if (cleanTitle.length < 2) {
+      setError('Please enter a title (minimum 2 characters).');
+      return;
+    }
+    const cleanAlt = altText.trim() || cleanTitle;
+
+    setUploading(true);
+
     const fd = new FormData();
     fd.append('file', file);
-    fd.append('title', title);
-    fd.append('caption', caption);
+    fd.append('title', cleanTitle);
+    fd.append('caption', caption.trim());
     fd.append('category', category);
-    fd.append('alt_text', altText || title);
+    fd.append('alt_text', cleanAlt);
     fd.append('status', status);
 
     try {
       await apiRequest('/admin/gallery', { method: 'POST', body: fd });
-      setSuccess('फ़ोटो सफलतापूर्वक अपलोड हो गई।');
+      setSuccess('Gallery image uploaded successfully to Backblaze B2!');
       setFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
       setTitle('');
       setCaption('');
       setAltText('');
@@ -112,17 +126,27 @@ export function AdminGalleryPage() {
       {error && <ErrorBanner message={error} />}
       {success && <SuccessBanner message={success} />}
 
-      <form onSubmit={(e) => void handleUpload(e)} className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+      <form noValidate onSubmit={(e) => void handleUpload(e)} className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
         <h2 className="text-lg font-extrabold text-[#171717]">Upload Gallery Image</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className="block text-xs font-bold mb-1">Image File (JPG/PNG/WebP/GIF, max 5MB) *</label>
             <input
+              ref={fileInputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              onChange={(e) => setFile(e.target.files?.[0] || null)}
-              className="w-full text-sm"
+              accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
+              onChange={(e) => {
+                const selected = e.target.files?.[0] || null;
+                setFile(selected);
+                if (selected) setError('');
+              }}
+              className="block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[#F4510B] file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white cursor-pointer"
             />
+            {file && (
+              <p className="mt-1 text-xs font-semibold text-emerald-700">
+                Selected: {file.name} ({formatBytes(file.size)})
+              </p>
+            )}
           </div>
           <div>
             <label className="block text-xs font-bold mb-1">Category *</label>
@@ -138,11 +162,11 @@ export function AdminGalleryPage() {
           </div>
           <div>
             <label className="block text-xs font-bold mb-1">Title *</label>
-            <input required value={title} onChange={(e) => setTitle(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Computer Lab Batch" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div>
-            <label className="block text-xs font-bold mb-1">Alt Text (Accessibility) *</label>
-            <input required value={altText} onChange={(e) => setAltText(e.target.value)} placeholder="तस्वीर का संक्षिप्त विवरण" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            <label className="block text-xs font-bold mb-1">Alt Text (Optional — defaults to Title)</label>
+            <input value={altText} onChange={(e) => setAltText(e.target.value)} placeholder="Short image description" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div>
             <label className="block text-xs font-bold mb-1">Caption (Optional)</label>
@@ -156,7 +180,9 @@ export function AdminGalleryPage() {
             </select>
           </div>
         </div>
-        <button type="submit" disabled={uploading} className="inline-flex items-center gap-2 rounded-xl bg-[#F4510B] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#D94506] disabled:opacity-60">
+        {error && <ErrorBanner message={error} />}
+        {success && <SuccessBanner message={success} />}
+        <button type="submit" disabled={uploading} className="tzp-cta-btn inline-flex items-center justify-center gap-2 rounded-xl bg-[#F4510B] px-5 py-3 text-sm font-bold text-white hover:bg-[#D94506] disabled:opacity-60 cursor-pointer w-full sm:w-auto">
           <Upload className="h-4 w-4" />
           {uploading ? 'Uploading...' : 'Upload Image'}
         </button>
