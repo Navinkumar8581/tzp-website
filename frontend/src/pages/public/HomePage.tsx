@@ -19,7 +19,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useSite } from '../../context/SiteContext';
-import { COURSE_DESCRIPTIONS_I18N, useLanguage } from '../../context/LanguageContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { apiRequest } from '../../services/apiClient';
 import {
   FALLBACK_COMPUTER_COURSES,
@@ -35,7 +35,7 @@ import { usePageMeta } from '../../hooks/usePageMeta';
 
 export function HomePage() {
   const { contact, content, apiConnected } = useSite();
-  const { lang, t } = useLanguage();
+  const { t } = useLanguage();
   const [courses, setCourses] = useState<ComputerCourse[]>(FALLBACK_COMPUTER_COURSES);
 
   usePageMeta(
@@ -471,103 +471,98 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 5. COMPUTER COURSES */}
-      <section className="py-9 sm:py-12 bg-[#F5F5F5] border-y border-neutral-200">
+      {/* 5. COMPUTER COURSES (Ultra-Compact Grid) */}
+      <section className="py-6 sm:py-7 bg-[#F5F5F5] border-y border-neutral-200">
         <div className="tzp-container">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-6">
+          <div className="flex items-center justify-between gap-2 mb-3.5">
             <div>
-              <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#F4510B]">
+              <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#F4510B]">
                 {t('Practical Skill Programs', 'व्यावहारिक कौशल कार्यक्रम')}
               </p>
-              <h2 className="mt-1 text-2xl sm:text-3xl font-extrabold text-[#171717]">
+              <h2 className="text-lg sm:text-2xl font-extrabold text-[#171717] leading-tight">
                 {t('Our Computer Courses', 'हमारे कंप्यूटर कोर्सेज')}
               </h2>
             </div>
             <Link
               to="/computer-courses"
-              className="self-start sm:self-auto inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#F4510B] hover:underline"
+              className="inline-flex items-center gap-1 rounded-lg bg-white border border-neutral-200 px-3 py-1.5 text-[11px] sm:text-xs font-bold text-[#F4510B] hover:border-[#F4510B] transition-colors shrink-0"
             >
-              {t('Explore All Courses', 'सभी कोर्सेज देखें')}
-              <ArrowRight className="h-4 w-4" />
+              {t('View All', 'सभी देखें')}
+              <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-            {courses.map((course) => {
-              const i18nDesc = COURSE_DESCRIPTIONS_I18N[course.slug];
-              const description = i18nDesc ? i18nDesc[lang] : course.short_description;
-              return (
-                <article
-                  key={course.id}
-                  className="flex flex-col rounded-xl border border-neutral-200 bg-white p-5 hover:border-[#F4510B] transition-colors"
-                >
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="rounded bg-[#FFF8EB] px-2.5 py-0.5 text-[11px] font-bold text-[#F4510B]">
-                      {course.category}
-                    </span>
-                    {course.duration && (
-                      <span className="text-[11px] font-semibold text-neutral-500">
-                        {course.duration}
-                      </span>
-                    )}
+          <div className="grid grid-cols-2 gap-2 sm:gap-2.5 lg:grid-cols-3">
+            {courses.map((course) => (
+              <Link
+                key={course.id}
+                to={`/computer-courses/${course.slug}`}
+                className="group flex items-center justify-between gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2.5 hover:border-[#F4510B] hover:bg-[#FFF8EB]/50 transition-all min-w-0"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#F4510B] shrink-0" />
+                    <h3 className="text-[12.5px] sm:text-[13.5px] font-extrabold text-[#171717] leading-tight truncate group-hover:text-[#F4510B] transition-colors">
+                      {course.title}
+                    </h3>
                   </div>
-                  <h3 className="text-base font-extrabold text-[#171717] leading-snug">
-                    {course.title}
-                  </h3>
-                  <p className="mt-1.5 text-xs sm:text-sm text-neutral-600 leading-relaxed flex-1">
-                    {description}
+                  <p className="mt-0.5 pl-3 text-[10px] sm:text-[11px] font-semibold text-neutral-500 truncate">
+                    {course.category}
+                    {course.duration ? ` • ${course.duration}` : ''}
+                    {course.fee_visible && course.fee_display ? ` • ${course.fee_display}` : ''}
                   </p>
-                  {course.fee_visible && course.fee_display && (
-                    <p className="mt-2 text-xs font-bold text-[#F4510B]">
-                      {t('Fee', 'शुल्क')}: {course.fee_display}
-                    </p>
-                  )}
-                  <div className="mt-4 flex items-center justify-between border-t border-neutral-100 pt-3">
-                    <Link
-                      to={`/computer-courses/${course.slug}`}
-                      className="text-xs font-bold text-[#171717] hover:text-[#F4510B]"
-                    >
-                      {t('View Details', 'विवरण देखें')}
-                    </Link>
-                    <Link
-                      to={`/admission?category=computer_course&course=${encodeURIComponent(course.slug)}`}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[#F4510B] hover:underline"
-                    >
-                      {t('Apply Now', 'आवेदन करें')}
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
-                  </div>
-                </article>
-              );
-            })}
+                </div>
+                <ChevronRight className="h-4 w-4 text-neutral-400 group-hover:text-[#F4510B] group-hover:translate-x-0.5 transition-all shrink-0" />
+              </Link>
+            ))}
           </div>
         </div>
       </section>
 
       {/* 6. WHY CHOOSE US */}
-      <section className="py-9 sm:py-12 bg-white">
+      <section className="py-7 sm:py-9 bg-white">
         <div className="tzp-container">
-          <div className="mb-6">
-            <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#F4510B]">
-              {t('Why Choose Us?', 'हमें क्यों चुनें?')}
+          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 mb-5">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF8EB] border border-[#FFC928]/60 px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[#F4510B]">
+                {t('Why Choose Us?', 'हमें क्यों चुनें?')}
+              </span>
+              <h2 className="mt-2 text-xl sm:text-2xl lg:text-[28px] font-extrabold text-[#171717] tracking-tight">
+                {t('Trusted Academic & Tech Guidance', 'विश्वसनीय शैक्षणिक एवं तकनीकी मार्गदर्शन')}
+              </h2>
+            </div>
+            <p className="text-xs sm:text-sm text-neutral-600 max-w-md">
+              {t(
+                'Structured classroom teaching, hands-on lab practice, and open study notes under Director Navin Kumar.',
+                'Director Navin Kumar के मार्गदर्शन में व्यवस्थित कक्षा शिक्षण, प्रैक्टिकल लैब अभ्यास और ओपन स्टडी नोट्स।'
+              )}
             </p>
-            <h2 className="mt-1 text-2xl sm:text-3xl font-extrabold text-[#171717]">
-              {t('Trusted Academic & Tech Guidance', 'विश्वसनीय शैक्षणिक एवं तकनीकी मार्गदर्शन')}
-            </h2>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {whyChoose.map((item, idx) => (
-              <div
-                key={item.title}
-                className="rounded-xl border border-neutral-200 bg-[#FFF8EB]/60 p-5"
-              >
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#FFC928] text-xs font-extrabold text-[#171717] mb-3">
-                  0{idx + 1}
-                </span>
-                <h3 className="text-sm font-extrabold text-[#171717]">{item.title}</h3>
-                <p className="mt-1 text-xs text-neutral-700 leading-relaxed">{item.description}</p>
-              </div>
-            ))}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {whyChoose.map((item, idx) => {
+              const Icon = [Layers, Monitor, GraduationCap, BookOpen][idx % 4];
+              return (
+                <div
+                  key={item.title}
+                  className="group flex flex-col rounded-xl border border-neutral-200 border-t-2 border-t-[#F4510B] bg-[#FFF8EB]/70 p-3.5 sm:p-4 hover:bg-white hover:border-[#F4510B] hover:shadow-sm hover:-translate-y-0.5 transition-all"
+                >
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#F4510B] text-white shadow-xs group-hover:bg-[#FF7A00] transition-colors">
+                      <Icon className="h-4.5 w-4.5" />
+                    </span>
+                    <span className="rounded-md bg-[#FFC928] px-2 py-0.5 text-[10px] font-extrabold text-[#171717]">
+                      0{idx + 1}
+                    </span>
+                  </div>
+                  <h3 className="text-[13px] sm:text-sm font-extrabold text-[#171717] leading-snug">
+                    {item.title}
+                  </h3>
+                  <p className="mt-1 text-[11px] sm:text-xs text-neutral-700 leading-relaxed">
+                    {item.description}
+                  </p>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -672,28 +667,33 @@ export function HomePage() {
               href={youtubeChannelUrl}
               target="_blank"
               rel="noreferrer"
-              className="group flex flex-col sm:flex-row sm:items-center gap-5 rounded-2xl border border-neutral-200 bg-white p-6 hover:border-[#FF0000] transition-colors"
+              className="group flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5 rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5 hover:border-[#FF0000] hover:shadow-sm transition-all"
             >
-              <div className="flex h-20 w-full sm:w-44 shrink-0 items-center justify-center rounded-xl bg-[#171717] relative overflow-hidden">
-                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FF0000] text-white shadow-lg group-hover:scale-110 transition-transform">
+              <div className="flex h-24 sm:h-20 w-full sm:w-44 shrink-0 items-center justify-center gap-3 rounded-xl bg-[#171717] px-3 relative overflow-hidden">
+                <img
+                  src="/images/tzp-logo.jpg"
+                  alt="Tech Zen पाठशाला Logo"
+                  className="h-11 w-11 rounded-lg object-cover border border-white/20"
+                />
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#FF0000] text-white shadow-lg group-hover:scale-110 transition-transform">
                   <Play className="h-5 w-5 fill-current ml-0.5" />
                 </span>
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-bold uppercase tracking-wide text-[#FF0000]">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-[#FF0000]">
                   {t('Official Channel', 'आधिकारिक चैनल')}
                 </p>
-                <h3 className="text-lg font-extrabold text-[#171717] mt-0.5">
+                <h3 className="text-base sm:text-lg font-extrabold text-[#171717] mt-0.5">
                   Tech Zen पाठशाला (TZP) — YouTube
                 </h3>
                 <p className="text-xs sm:text-sm text-neutral-600 mt-1">
                   {t(
-                    'Click to open our YouTube channel and watch tutorials and institute videos. Individual video thumbnails appear here automatically once added in Admin → Website Content.',
-                    'हमारे YouTube चैनल पर वीडियो और ट्यूटोरियल देखने के लिए क्लिक करें। Admin → Website Content में वीडियो लिंक जोड़ते ही यहाँ थंबनेल अपने-आप दिखने लगेंगे।'
+                    'Watch computer tutorials, practical lessons and institute updates directly on our YouTube channel.',
+                    'हमारे YouTube चैनल पर कंप्यूटर ट्यूटोरियल, प्रैक्टिकल क्लास और संस्थान के अपडेट सीधे देखें।'
                   )}
                 </p>
               </div>
-              <span className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#FF0000] px-4 py-2.5 text-xs font-bold text-white shrink-0">
+              <span className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#FF0000] px-4 py-2.5 text-xs font-bold text-white shrink-0 group-hover:bg-[#d90000] transition-colors">
                 {t('Open Channel', 'चैनल खोलें')}
                 <ExternalLink className="h-3.5 w-3.5" />
               </span>
