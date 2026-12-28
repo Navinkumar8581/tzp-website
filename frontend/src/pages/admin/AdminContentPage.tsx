@@ -177,41 +177,55 @@ export function AdminContentPage() {
 
       {/* Logo & Hero Upload */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2.5">
           <h2 className="font-extrabold text-[#171717] flex items-center gap-2">
             <Upload className="h-4 w-4 text-[#F4510B]" /> Official TZP Logo
           </h2>
           <p className="text-xs text-slate-500">Upload PNG/JPG/WebP; it updates Navbar and Footer automatically.</p>
           <input
+            id="tzp-logo-file"
             type="file"
             disabled={uploadingTarget !== null}
-            accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+            accept="image/*"
             onChange={(e) => {
               const f = e.target.files?.[0];
               e.target.value = '';
               void handleImageUpload('logo', f);
             }}
-            className="block w-full text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-[#F4510B] file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white cursor-pointer"
+            className="sr-only"
           />
-          {uploadingTarget === 'logo' && <p className="text-xs font-bold text-[#F4510B]">Uploading logo to Backblaze B2...</p>}
+          <label
+            htmlFor="tzp-logo-file"
+            className={`inline-flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#F4510B] bg-[#FFF8EB] px-4 py-2.5 text-xs font-bold text-[#F4510B] hover:bg-[#F4510B] hover:text-white transition-colors cursor-pointer select-none ${uploadingTarget !== null ? 'opacity-60 pointer-events-none' : ''}`}
+          >
+            <Upload className="h-4 w-4 shrink-0" />
+            {uploadingTarget === 'logo' ? 'Uploading logo...' : 'Choose Logo Image'}
+          </label>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2.5">
           <h2 className="font-extrabold text-[#171717] flex items-center gap-2">
             <Upload className="h-4 w-4 text-[#F4510B]" /> Homepage Hero Image
           </h2>
           <p className="text-xs text-slate-500">Upload a landscape photo of your institute or computer lab.</p>
           <input
+            id="tzp-hero-file"
             type="file"
             disabled={uploadingTarget !== null}
-            accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+            accept="image/*"
             onChange={(e) => {
               const f = e.target.files?.[0];
               e.target.value = '';
               void handleImageUpload('hero', f);
             }}
-            className="block w-full text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-[#F4510B] file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white cursor-pointer"
+            className="sr-only"
           />
-          {uploadingTarget === 'hero' && <p className="text-xs font-bold text-[#F4510B]">Uploading hero image to Backblaze B2...</p>}
+          <label
+            htmlFor="tzp-hero-file"
+            className={`inline-flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#F4510B] bg-[#FFF8EB] px-4 py-2.5 text-xs font-bold text-[#F4510B] hover:bg-[#F4510B] hover:text-white transition-colors cursor-pointer select-none ${uploadingTarget !== null ? 'opacity-60 pointer-events-none' : ''}`}
+          >
+            <Upload className="h-4 w-4 shrink-0" />
+            {uploadingTarget === 'hero' ? 'Uploading hero image...' : 'Choose Hero Image'}
+          </label>
         </div>
       </div>
 

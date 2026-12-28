@@ -130,20 +130,36 @@ export function AdminGalleryPage() {
         <h2 className="text-lg font-extrabold text-[#171717]">Upload Gallery Image</h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-bold mb-1">Image File (JPG/PNG/WebP/GIF, max 5MB) *</label>
+            <label htmlFor="tzp-gallery-file" className="block text-xs font-bold mb-1">
+              Image File (JPG/PNG/WebP/GIF, max 5MB) *
+            </label>
             <input
+              id="tzp-gallery-file"
               ref={fileInputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
+              accept="image/*"
               onChange={(e) => {
                 const selected = e.target.files?.[0] || null;
                 setFile(selected);
-                if (selected) setError('');
+                if (selected) {
+                  setError('');
+                  if (!title.trim()) {
+                    const base = selected.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
+                    if (base) setTitle(base.slice(0, 80));
+                  }
+                }
               }}
-              className="block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-[#F4510B] file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white cursor-pointer"
+              className="sr-only"
             />
+            <label
+              htmlFor="tzp-gallery-file"
+              className="flex items-center justify-center gap-2 w-full rounded-xl border-2 border-dashed border-[#F4510B] bg-[#FFF8EB] px-4 py-3 text-sm font-bold text-[#F4510B] hover:bg-[#F4510B] hover:text-white transition-colors cursor-pointer select-none"
+            >
+              <Upload className="h-4 w-4 shrink-0" />
+              {file ? 'Change Photo' : 'Choose Photo from Gallery'}
+            </label>
             {file && (
-              <p className="mt-1 text-xs font-semibold text-emerald-700">
+              <p className="mt-1.5 text-xs font-semibold text-emerald-700 break-all">
                 Selected: {file.name} ({formatBytes(file.size)})
               </p>
             )}
