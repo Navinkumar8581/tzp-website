@@ -25,6 +25,8 @@ app.use(
   })
 );
 
+const mobileAppOrigins = new Set(['https://localhost', 'capacitor://localhost']);
+
 app.use(
   cors({
     origin(origin, callback) {
@@ -33,7 +35,7 @@ app.use(
         callback(null, true);
         return;
       }
-      if (allowedOrigins.includes(origin)) {
+      if (allowedOrigins.includes(origin) || mobileAppOrigins.has(origin)) {
         callback(null, true);
         return;
       }
