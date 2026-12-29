@@ -128,6 +128,7 @@ export interface LibraryClass {
   slug: string;
   description: string | null;
   display_order: number;
+  resource_count?: number;
 }
 
 export interface LibrarySubject {
@@ -136,6 +137,7 @@ export interface LibrarySubject {
   name: string;
   slug: string;
   display_order: number;
+  resource_count?: number;
 }
 
 export interface LibraryChapter {
@@ -145,6 +147,14 @@ export interface LibraryChapter {
   title: string;
   chapter_number: number | null;
   display_order: number;
+  resource_count?: number;
+}
+
+export interface LibraryStats {
+  total_resources: number;
+  total_pdf: number;
+  total_ppt: number;
+  total_downloads: number;
 }
 
 export interface LibraryResource {

@@ -256,16 +256,53 @@ publicRouter.get('/gallery', async (req, res, next) => {
 publicRouter.get('/library/structure', async (_req, res, next) => {
   try {
     const [classes] = await pool.query(
-      `SELECT id, track, name, slug, description, display_order FROM library_classes WHERE is_active = 1 ORDER BY track ASC, display_order ASC, id ASC`
+      `SELECT lc.id, lc.track, lc.name, lc.slug, lc.description, lc.display_order,
+              COUNT(CASE WHEN r.status = 'published' THEN 1 END) AS resource_count
+       FROM library_classes lc
+       LEFT JOIN library_resources r ON r.library_class_id = lc.id
+       WHERE lc.is_active = 1
+       GROUP BY lc.id
+       ORDER BY lc.track ASC, lc.display_order ASC, lc.id ASC`
     );
     const [subjects] = await pool.query(
-      `SELECT id, library_class_id, name, slug, display_order FROM library_subjects WHERE is_active = 1 ORDER BY display_order ASC, id ASC`
+      `SELECT ls.id, ls.library_class_id, ls.name, ls.slug, ls.display_order,
+              COUNT(CASE WHEN r.status = 'published' THEN 1 END) AS resource_count
+       FROM library_subjects ls
+       LEFT JOIN library_resources r ON r.library_subject_id = ls.id
+       WHERE ls.is_active = 1
+       GROUP BY ls.id
+       ORDER BY ls.display_order ASC, ls.id ASC`
     );
     const [chapters] = await pool.query(
-      `SELECT id, library_class_id, library_subject_id, title, chapter_number, display_order FROM library_chapters WHERE is_active = 1 ORDER BY display_order ASC, chapter_number ASC, id ASC`
+      `SELECT lch.id, lch.library_class_id, lch.library_subject_id, lch.title, lch.chapter_number, lch.display_order,
+              COUNT(CASE WHEN r.status = 'published' THEN 1 END) AS resource_count
+       FROM library_chapters lch
+       LEFT JOIN library_resources r ON r.library_chapter_id = lch.id
+       WHERE lch.is_active = 1
+       GROUP BY lch.id
+       ORDER BY lch.display_order ASC, lch.chapter_number ASC, lch.id ASC`
     );
-
-    sendSuccess(res, { classes, subjects, chapters });
+    const [statsRows] = await pool.query(
+      `SELECT
+         COUNT(*) AS total_resources,
+         SUM(CASE WHEN file_type = 'PDF' THEN 1 ELSE 0 END) AS total_pdf,
+         SUM(CASE WHEN file_type IN ('PPT', 'PPTX') THEN 1 ELSE 0 END) AS total_ppt,
+         COALESCE(SUM(download_count), 0) AS total_downloads
+       FROM library_resources
+       WHERE status = 'published'`
+    );
+    const s = (statsRows as Array<Record<string, unknown>>)[0] ?? {};
+    sendSuccess(res, {
+      classes,
+      subjects,
+      chapters,
+      stats: {
+        total_resources: Number(s.total_resources ?? 0),
+        total_pdf: Number(s.total_pdf ?? 0),
+        total_ppt: Number(s.total_ppt ?? 0),
+        total_downloads: Number(s.total_downloads ?? 0),
+      },
+    });
   } catch (err) {
     next(err);
   }
@@ -286,6 +323,16 @@ publicRouter.get('/library/resources', async (req, res, next) => {
     const page = Math.max(1, Number(req.query.page) || 1);
     const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 12));
     const offset = (page - 1) * limit;
+    const sortKey = typeof req.query.sort === 'string' ? req.query.sort : 'newest';
+    const orderByMap: Record<string, string> = {
+      newest: 'COALESCE(r.published_at, r.created_at) DESC, r.id DESC',
+      oldest: 'COALESCE(r.published_at, r.created_at) ASC, r.id ASC',
+      popular: 'r.download_count DESC, COALESCE(r.published_at, r.created_at) DESC',
+      title_asc: 'r.title ASC, r.id DESC',
+      size_asc: 'r.file_size_bytes ASC, r.id DESC',
+      size_desc: 'r.file_size_bytes DESC, r.id DESC',
+    };
+    const orderBy = orderByMap[sortKey] ?? orderByMap.newest;
 
     const conditions: string[] = [`r.status = 'published'`];
     const params: unknown[] = [];
@@ -342,7 +389,7 @@ publicRouter.get('/library/resources', async (req, res, next) => {
        LEFT JOIN library_subjects ls ON ls.id = r.library_subject_id
        LEFT JOIN library_chapters lch ON lch.id = r.library_chapter_id
        ${where}
-       ORDER BY COALESCE(r.published_at, r.created_at) DESC, r.id DESC
+       ORDER BY ${orderBy}
        LIMIT ? OFFSET ?`,
       [...params, limit, offset]
     );
