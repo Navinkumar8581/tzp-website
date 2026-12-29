@@ -383,9 +383,11 @@ publicRouter.get('/library/resources', async (req, res, next) => {
               lc.name AS class_name,
               ls.name AS subject_name,
               lch.title AS chapter_title,
-              lch.chapter_number
+              lch.chapter_number,
+              m.original_filename
        FROM library_resources r
        INNER JOIN library_classes lc ON lc.id = r.library_class_id
+       INNER JOIN media_assets m ON m.id = r.media_asset_id
        LEFT JOIN library_subjects ls ON ls.id = r.library_subject_id
        LEFT JOIN library_chapters lch ON lch.id = r.library_chapter_id
        ${where}
@@ -400,6 +402,141 @@ publicRouter.get('/library/resources', async (req, res, next) => {
       total,
       totalPages: Math.ceil(total / limit),
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Public Cross-Level Library Search (classes, subjects, chapters, courses & materials)
+publicRouter.get('/library/search', async (req, res, next) => {
+  try {
+    const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 120) : '';
+    if (!q) {
+      sendSuccess(res, []);
+      return;
+    }
+    const like = `%${q}%`;
+
+    const [classMatches] = await pool.query(
+      `SELECT lc.id, lc.track, lc.name, lc.description,
+              COUNT(CASE WHEN r.status = 'published' THEN 1 END) AS resource_count
+       FROM library_classes lc
+       LEFT JOIN library_resources r ON r.library_class_id = lc.id
+       WHERE lc.is_active = 1 AND (lc.name LIKE ? OR COALESCE(lc.description, '') LIKE ?)
+       GROUP BY lc.id
+       ORDER BY lc.track ASC, lc.display_order ASC
+       LIMIT 20`,
+      [like, like]
+    );
+
+    const [subjectMatches] = await pool.query(
+      `SELECT ls.id, ls.library_class_id, ls.name, lc.track, lc.name AS class_name
+       FROM library_subjects ls
+       INNER JOIN library_classes lc ON lc.id = ls.library_class_id
+       WHERE ls.is_active = 1 AND lc.is_active = 1 AND ls.name LIKE ?
+       ORDER BY ls.display_order ASC
+       LIMIT 25`,
+      [like]
+    );
+
+    const [chapterMatches] = await pool.query(
+      `SELECT lch.id, lch.library_class_id, lch.library_subject_id, lch.title, lch.chapter_number,
+              lc.track, lc.name AS class_name, ls.name AS subject_name
+       FROM library_chapters lch
+       INNER JOIN library_classes lc ON lc.id = lch.library_class_id
+       LEFT JOIN library_subjects ls ON ls.id = lch.library_subject_id
+       WHERE lch.is_active = 1 AND lc.is_active = 1
+         AND (lch.title LIKE ? OR CONCAT(COALESCE(lch.chapter_number, ''), ' ', lch.title) LIKE ?)
+       ORDER BY lch.display_order ASC, lch.chapter_number ASC
+       LIMIT 30`,
+      [like, like]
+    );
+
+    const [materialMatches] = await pool.query(
+      `SELECT r.id, r.title, r.description, r.track, r.file_type, r.file_size_bytes,
+              r.library_class_id, r.library_subject_id, r.library_chapter_id, r.download_count,
+              lc.name AS class_name, ls.name AS subject_name, lch.title AS chapter_title, lch.chapter_number,
+              m.original_filename
+       FROM library_resources r
+       INNER JOIN library_classes lc ON lc.id = r.library_class_id
+       INNER JOIN media_assets m ON m.id = r.media_asset_id
+       LEFT JOIN library_subjects ls ON ls.id = r.library_subject_id
+       LEFT JOIN library_chapters lch ON lch.id = r.library_chapter_id
+       WHERE r.status = 'published'
+         AND (r.title LIKE ? OR COALESCE(r.description, '') LIKE ? OR m.original_filename LIKE ?)
+       ORDER BY COALESCE(r.published_at, r.created_at) DESC
+       LIMIT 40`,
+      [like, like, like]
+    );
+
+    const results: Array<Record<string, unknown>> = [];
+
+    for (const row of classMatches as Array<Record<string, unknown>>) {
+      results.push({
+        kind: row.track === 'computer' ? 'course' : 'class',
+        id: row.id,
+        track: row.track,
+        title: row.name,
+        detail: `${row.track === 'computer' ? 'Computer Courses' : 'Academic'} • ${Number(row.resource_count || 0)} files`,
+        class_id: row.id,
+        subject_id: null,
+        chapter_id: null,
+      });
+    }
+
+    for (const row of subjectMatches as Array<Record<string, unknown>>) {
+      results.push({
+        kind: 'subject',
+        id: row.id,
+        track: row.track,
+        title: row.name,
+        detail: `${row.track === 'computer' ? 'Computer Courses' : 'Academic'} • ${row.class_name}`,
+        class_id: row.library_class_id,
+        subject_id: row.id,
+        chapter_id: null,
+      });
+    }
+
+    for (const row of chapterMatches as Array<Record<string, unknown>>) {
+      const prefix = row.chapter_number ? `${row.chapter_number}. ` : '';
+      const parts = [row.class_name, row.subject_name].filter(Boolean).join(' • ');
+      results.push({
+        kind: row.track === 'computer' ? 'module' : 'chapter',
+        id: row.id,
+        track: row.track,
+        title: `${prefix}${row.title}`,
+        detail: parts || (row.track === 'computer' ? 'Computer Courses' : 'Academic'),
+        class_id: row.library_class_id,
+        subject_id: row.library_subject_id,
+        chapter_id: row.id,
+      });
+    }
+
+    for (const row of materialMatches as Array<Record<string, unknown>>) {
+      const chapterLabel = row.chapter_title
+        ? `${row.chapter_number ? `${row.chapter_number}. ` : ''}${row.chapter_title}`
+        : null;
+      const parts = [row.class_name, row.subject_name, chapterLabel, row.file_type].filter(Boolean).join(' • ');
+      results.push({
+        kind: 'material',
+        id: row.id,
+        track: row.track,
+        title: row.title,
+        detail: parts,
+        class_id: row.library_class_id,
+        subject_id: row.library_subject_id,
+        chapter_id: row.library_chapter_id,
+        file_type: row.file_type,
+        file_size_bytes: row.file_size_bytes,
+        download_count: row.download_count,
+        class_name: row.class_name,
+        subject_name: row.subject_name,
+        chapter_title: row.chapter_title,
+        original_filename: row.original_filename,
+      });
+    }
+
+    sendSuccess(res, results.slice(0, 100));
   } catch (err) {
     next(err);
   }

@@ -14,6 +14,7 @@ import {
   libraryChapterSchema,
   libraryClassSchema,
   libraryResourceMetaSchema,
+  libraryResourceUpdateSchema,
   librarySubjectSchema,
   websiteContentUpdateSchema,
 } from '../validators/schemas.js';
@@ -581,6 +582,44 @@ adminRouter.post('/library/classes', validateBody(libraryClassSchema), async (re
   }
 });
 
+adminRouter.put('/library/classes/:id', validateBody(libraryClassSchema), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const b = req.body;
+    const slug = b.slug ? slugify(b.slug) : slugify(`${b.track}-${b.name}`);
+    const [result] = await pool.query(
+      `UPDATE library_classes SET track=?, name=?, slug=?, description=?, display_order=?, is_active=? WHERE id=?`,
+      [b.track, b.name, slug, b.description || null, b.display_order, b.is_active ? 1 : 0, id]
+    );
+    if ((result as { affectedRows: number }).affectedRows === 0) {
+      throw new AppError(404, 'Class / Course not found.', 'NOT_FOUND');
+    }
+    sendSuccess(res, { id, slug });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/library/classes/:id', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const [resRows] = await pool.query(
+      'SELECT COUNT(*) AS cnt FROM library_resources WHERE library_class_id = ?',
+      [id]
+    );
+    if (Number((resRows as Array<{ cnt: number }>)[0]?.cnt ?? 0) > 0) {
+      throw new AppError(409, 'Please delete or move files inside this class/course first.', 'HAS_RESOURCES');
+    }
+    const [result] = await pool.query('DELETE FROM library_classes WHERE id = ?', [id]);
+    if ((result as { affectedRows: number }).affectedRows === 0) {
+      throw new AppError(404, 'Class / Course not found.', 'NOT_FOUND');
+    }
+    sendSuccess(res, { deleted: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 adminRouter.post('/library/subjects', validateBody(librarySubjectSchema), async (req, res, next) => {
   try {
     const b = req.body;
@@ -590,6 +629,44 @@ adminRouter.post('/library/subjects', validateBody(librarySubjectSchema), async 
       [b.library_class_id, b.name, slug, b.display_order, b.is_active ? 1 : 0]
     );
     sendSuccess(res, { id: (result as { insertId: number }).insertId, slug }, 201);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/library/subjects/:id', validateBody(librarySubjectSchema), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const b = req.body;
+    const slug = b.slug ? slugify(b.slug) : slugify(b.name);
+    const [result] = await pool.query(
+      `UPDATE library_subjects SET library_class_id=?, name=?, slug=?, display_order=?, is_active=? WHERE id=?`,
+      [b.library_class_id, b.name, slug, b.display_order, b.is_active ? 1 : 0, id]
+    );
+    if ((result as { affectedRows: number }).affectedRows === 0) {
+      throw new AppError(404, 'Subject not found.', 'NOT_FOUND');
+    }
+    sendSuccess(res, { id, slug });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/library/subjects/:id', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const [resRows] = await pool.query(
+      'SELECT COUNT(*) AS cnt FROM library_resources WHERE library_subject_id = ?',
+      [id]
+    );
+    if (Number((resRows as Array<{ cnt: number }>)[0]?.cnt ?? 0) > 0) {
+      throw new AppError(409, 'Please delete or move files inside this subject first.', 'HAS_RESOURCES');
+    }
+    const [result] = await pool.query('DELETE FROM library_subjects WHERE id = ?', [id]);
+    if ((result as { affectedRows: number }).affectedRows === 0) {
+      throw new AppError(404, 'Subject not found.', 'NOT_FOUND');
+    }
+    sendSuccess(res, { deleted: true });
   } catch (err) {
     next(err);
   }
@@ -610,6 +687,51 @@ adminRouter.post('/library/chapters', validateBody(libraryChapterSchema), async 
       ]
     );
     sendSuccess(res, { id: (result as { insertId: number }).insertId }, 201);
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/library/chapters/:id', validateBody(libraryChapterSchema), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const b = req.body;
+    const [result] = await pool.query(
+      `UPDATE library_chapters SET library_class_id=?, library_subject_id=?, title=?, chapter_number=?, display_order=?, is_active=? WHERE id=?`,
+      [
+        b.library_class_id,
+        b.library_subject_id ?? null,
+        b.title,
+        b.chapter_number ?? null,
+        b.display_order,
+        b.is_active ? 1 : 0,
+        id,
+      ]
+    );
+    if ((result as { affectedRows: number }).affectedRows === 0) {
+      throw new AppError(404, 'Chapter / Module not found.', 'NOT_FOUND');
+    }
+    sendSuccess(res, { id });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.delete('/library/chapters/:id', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const [resRows] = await pool.query(
+      'SELECT COUNT(*) AS cnt FROM library_resources WHERE library_chapter_id = ?',
+      [id]
+    );
+    if (Number((resRows as Array<{ cnt: number }>)[0]?.cnt ?? 0) > 0) {
+      throw new AppError(409, 'Please delete or move files inside this chapter first.', 'HAS_RESOURCES');
+    }
+    const [result] = await pool.query('DELETE FROM library_chapters WHERE id = ?', [id]);
+    if ((result as { affectedRows: number }).affectedRows === 0) {
+      throw new AppError(404, 'Chapter / Module not found.', 'NOT_FOUND');
+    }
+    sendSuccess(res, { deleted: true });
   } catch (err) {
     next(err);
   }
@@ -724,6 +846,171 @@ adminRouter.post('/library/resources', uploadDocumentMiddleware.single('file'), 
     } finally {
       conn.release();
     }
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.put('/library/resources/:id', validateBody(libraryResourceUpdateSchema), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const b = req.body;
+    const [result] = await pool.query(
+      `UPDATE library_resources
+       SET title = ?, description = ?, track = ?, library_class_id = ?, library_subject_id = ?, library_chapter_id = ?,
+           status = ?, published_at = CASE WHEN ? = 'published' AND published_at IS NULL THEN NOW() ELSE published_at END
+       WHERE id = ?`,
+      [
+        b.title,
+        b.description || null,
+        b.track,
+        b.library_class_id,
+        b.library_subject_id ?? null,
+        b.library_chapter_id ?? null,
+        b.status,
+        b.status,
+        id,
+      ]
+    );
+    if ((result as { affectedRows: number }).affectedRows === 0) {
+      throw new AppError(404, 'Library resource not found.', 'NOT_FOUND');
+    }
+    await logActivity({
+      adminId: req.admin!.sub,
+      adminEmail: req.admin!.email,
+      action: 'update_library_resource',
+      entityType: 'library_resource',
+      entityId: id,
+      details: { title: b.title, status: b.status },
+      ipAddress: req.ip,
+    });
+    sendSuccess(res, { id });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/library/resources/:id/preview', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const [rows] = await pool.query(
+      `SELECT r.id, r.title, r.file_type, r.file_size_bytes, m.storage_provider, m.object_key, m.public_url, m.original_filename
+       FROM library_resources r
+       INNER JOIN media_assets m ON m.id = r.media_asset_id
+       WHERE r.id = ? LIMIT 1`,
+      [id]
+    );
+    const row = (rows as Array<Record<string, unknown>>)[0];
+    if (!row) throw new AppError(404, 'Library resource not found.', 'NOT_FOUND');
+
+    const url = await getAccessUrl({
+      storageProvider: row.storage_provider as 'b2' | 'local',
+      objectKey: row.object_key as string,
+      publicUrl: (row.public_url as string) || null,
+      downloadFilename: row.original_filename as string,
+      forceAttachment: req.query.mode === 'download',
+    });
+
+    sendSuccess(res, { id: row.id, title: row.title, file_type: row.file_type, url });
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/library/resources/:id/replace', uploadDocumentMiddleware.single('file'), async (req, res, next) => {
+  let uploaded: Awaited<ReturnType<typeof uploadBuffer>> | null = null;
+  try {
+    const id = Number(req.params.id);
+    if (!req.file) throw new AppError(400, 'Please attach a replacement PDF, PPT, or PPTX file.', 'FILE_REQUIRED');
+
+    const ext = path.extname(req.file.originalname).toLowerCase();
+    if (!verifyFileMagicBytes(req.file.buffer, ext)) {
+      throw new AppError(400, 'Uploaded document file signature does not match its extension.', 'INVALID_FILE_SIGNATURE');
+    }
+
+    const [existingRows] = await pool.query(
+      `SELECT r.id, r.track, r.title, r.media_asset_id, m.storage_provider, m.object_key
+       FROM library_resources r
+       INNER JOIN media_assets m ON m.id = r.media_asset_id
+       WHERE r.id = ? LIMIT 1`,
+      [id]
+    );
+    const existing = (existingRows as Array<{
+      id: number;
+      track: 'school' | 'computer';
+      title: string;
+      media_asset_id: number;
+      storage_provider: 'b2' | 'local';
+      object_key: string;
+    }>)[0];
+    if (!existing) throw new AppError(404, 'Library resource not found.', 'NOT_FOUND');
+
+    const fileType = ext === '.pdf' ? 'PDF' : ext === '.pptx' ? 'PPTX' : 'PPT';
+    uploaded = await uploadBuffer({
+      buffer: req.file.buffer,
+      originalFilename: req.file.originalname,
+      mimeType: req.file.mimetype,
+      prefix: existing.track === 'school' ? 'library/school' : 'library/computer',
+      visibility: 'public',
+    });
+
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      await conn.query(
+        `UPDATE media_assets
+         SET storage_provider = ?, bucket_name = ?, object_key = ?, original_filename = ?, mime_type = ?,
+             file_extension = ?, file_size_bytes = ?, public_url = ?, checksum_sha256 = ?, uploaded_by = ?
+         WHERE id = ?`,
+        [
+          uploaded.storageProvider,
+          uploaded.bucketName,
+          uploaded.objectKey,
+          uploaded.originalFilename,
+          uploaded.mimeType,
+          uploaded.fileExtension,
+          uploaded.fileSizeBytes,
+          uploaded.publicUrl,
+          uploaded.checksumSha256,
+          req.admin!.sub,
+          existing.media_asset_id,
+        ]
+      );
+      await conn.query(
+        `UPDATE library_resources SET file_type = ?, file_size_bytes = ? WHERE id = ?`,
+        [fileType, uploaded.fileSizeBytes, existing.id]
+      );
+      await conn.commit();
+    } catch (dbErr) {
+      await conn.rollback();
+      if (uploaded) {
+        await deleteStoredObject({
+          storageProvider: uploaded.storageProvider,
+          objectKey: uploaded.objectKey,
+        }).catch((e) => console.error('[STORAGE_ROLLBACK_ERROR]', e));
+      }
+      throw dbErr;
+    } finally {
+      conn.release();
+    }
+
+    // Best-effort cleanup of old replaced file in Backblaze B2
+    await deleteStoredObject({
+      storageProvider: existing.storage_provider,
+      objectKey: existing.object_key,
+    }).catch((e) => console.error('[B2_OLD_REPLACE_CLEANUP]', existing.object_key, e));
+
+    await logActivity({
+      adminId: req.admin!.sub,
+      adminEmail: req.admin!.email,
+      action: 'replace_library_file',
+      entityType: 'library_resource',
+      entityId: id,
+      details: { title: existing.title, fileType, filename: uploaded.originalFilename },
+      ipAddress: req.ip,
+    });
+
+    sendSuccess(res, { id, file_type: fileType, original_filename: uploaded.originalFilename });
   } catch (err) {
     next(err);
   }

@@ -128,6 +128,7 @@ export interface LibraryClass {
   slug: string;
   description: string | null;
   display_order: number;
+  is_active?: number | boolean;
   resource_count?: number;
 }
 
@@ -137,6 +138,7 @@ export interface LibrarySubject {
   name: string;
   slug: string;
   display_order: number;
+  is_active?: number | boolean;
   resource_count?: number;
 }
 
@@ -147,6 +149,7 @@ export interface LibraryChapter {
   title: string;
   chapter_number: number | null;
   display_order: number;
+  is_active?: number | boolean;
   resource_count?: number;
 }
 
@@ -155,6 +158,24 @@ export interface LibraryStats {
   total_pdf: number;
   total_ppt: number;
   total_downloads: number;
+}
+
+export interface LibrarySearchResult {
+  kind: 'class' | 'course' | 'subject' | 'chapter' | 'module' | 'material';
+  id: number;
+  track: 'school' | 'computer';
+  title: string;
+  detail: string;
+  class_id: number;
+  subject_id: number | null;
+  chapter_id: number | null;
+  file_type?: 'PDF' | 'PPT' | 'PPTX';
+  file_size_bytes?: number;
+  download_count?: number;
+  class_name?: string;
+  subject_name?: string | null;
+  chapter_title?: string | null;
+  original_filename?: string;
 }
 
 export interface LibraryResource {
@@ -171,6 +192,7 @@ export interface LibraryResource {
   subject_name: string | null;
   chapter_title: string | null;
   chapter_number?: number | null;
+  original_filename?: string | null;
   download_count: number;
   status?: 'draft' | 'published';
   published_at: string | null;

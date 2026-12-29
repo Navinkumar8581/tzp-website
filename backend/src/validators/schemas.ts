@@ -117,6 +117,16 @@ export const libraryResourceMetaSchema = z.object({
   status: z.enum(['draft', 'published']).default('draft'),
 });
 
+export const libraryResourceUpdateSchema = z.object({
+  title: z.string().trim().min(2).max(220),
+  description: z.string().trim().max(2000).optional().nullable(),
+  track: z.enum(['school', 'computer']),
+  library_class_id: z.coerce.number().int().positive(),
+  library_subject_id: z.coerce.number().int().positive().optional().nullable(),
+  library_chapter_id: z.coerce.number().int().positive().optional().nullable(),
+  status: z.enum(['draft', 'published']),
+});
+
 export const admissionSubmitSchema = z.object({
   student_full_name: z.string().trim().min(2, 'विद्यार्थी का पूरा नाम आवश्यक है').max(160),
   date_of_birth: z
