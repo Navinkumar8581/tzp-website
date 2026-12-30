@@ -11,6 +11,21 @@ import { healthRouter } from './routes/healthRoutes.js';
 import { authRouter } from './routes/authRoutes.js';
 import { publicRouter } from './routes/publicRoutes.js';
 import { adminRouter } from './routes/adminRoutes.js';
+import { imsAuthRouter } from './routes/imsAuthRoutes.js';
+import { imsAdminRouter } from './routes/imsAdminRoutes.js';
+import { imsPortalRouter } from './routes/imsPortalRoutes.js';
+import { imsCoursesBatchesRouter } from './routes/imsCoursesBatchesRoutes.js';
+import { imsTeachersRouter } from './routes/imsTeachersRoutes.js';
+import { imsStudentsRouter } from './routes/imsStudentsRoutes.js';
+import { imsParentsRouter } from './routes/imsParentsRoutes.js';
+import { imsAttendanceRouter } from './routes/imsAttendanceRoutes.js';
+import { imsTimetableRouter } from './routes/imsTimetableRoutes.js';
+import { imsFeesRouter } from './routes/imsFeesRoutes.js';
+import { imsQuestionBankRouter } from './routes/imsQuestionBankRoutes.js';
+import { imsExamsRouter } from './routes/imsExamsRoutes.js';
+import { imsResultsRouter } from './routes/imsResultsRoutes.js';
+import { imsAnalyticsRouter } from './routes/imsAnalyticsRoutes.js';
+import { imsCentralReportsRouter } from './routes/imsCentralReportsRoutes.js';
 
 const app = express();
 
@@ -81,6 +96,21 @@ app.use('/api/v1/health', healthRouter);
 app.use('/api/v1/auth', authRouter);
 app.use('/api/v1/public', publicRouter);
 app.use('/api/v1/admin', adminRouter);
+app.use('/api/v1/ims/auth', imsAuthRouter);
+app.use('/api/v1/ims/admin', imsAdminRouter);
+app.use('/api/v1/ims/portal', imsPortalRouter);
+app.use('/api/v1/ims', imsCoursesBatchesRouter);
+app.use('/api/v1/ims/teachers', imsTeachersRouter);
+app.use('/api/v1/ims/students', imsStudentsRouter);
+app.use('/api/v1/ims/parents', imsParentsRouter);
+app.use('/api/v1/ims/attendance', imsAttendanceRouter);
+app.use('/api/v1/ims/timetable', imsTimetableRouter);
+app.use('/api/v1/ims/fees', imsFeesRouter);
+app.use('/api/v1/ims/question-bank', imsQuestionBankRouter);
+app.use('/api/v1/ims/exams', imsExamsRouter);
+app.use('/api/v1/ims/results', imsResultsRouter);
+app.use('/api/v1/ims/analytics', imsAnalyticsRouter);
+app.use('/api/v1/ims/reports', imsCentralReportsRouter);
 
 app.get('/', (_req, res) => {
   res.json({

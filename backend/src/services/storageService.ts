@@ -18,7 +18,11 @@ export type StoragePrefix =
   | 'coaching'
   | 'gallery'
   | 'library/school'
-  | 'library/computer';
+  | 'library/computer'
+  | 'students/photos'
+  | 'students/docs'
+  | 'teachers/photos'
+  | 'questions/images';
 
 export interface StoredFileResult {
   storageProvider: 'b2' | 'local';

@@ -20,7 +20,8 @@ import { TzpLogo } from '../common/TzpLogo';
 import { LoadingState } from '../common/StateViews';
 
 const ADMIN_NAV = [
-  { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/ims/admin', label: 'IMS Portal', icon: LayoutDashboard, end: true },
+  { to: '/admin', label: 'CMS Dashboard', icon: LayoutDashboard, end: true },
   { to: '/admin/admissions', label: 'Admissions', icon: Users },
   { to: '/admin/computer-courses', label: 'Computer Courses', icon: Laptop },
   { to: '/admin/coaching-classes', label: 'Coaching Classes', icon: GraduationCap },

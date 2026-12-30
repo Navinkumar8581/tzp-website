@@ -240,3 +240,57 @@ export interface PaginationMeta {
   total: number;
   totalPages: number;
 }
+
+export type ImsRole = 'ADMIN' | 'TEACHER' | 'STUDENT' | 'PARENT';
+
+export interface ImsUser {
+  id: number;
+  username: string;
+  email: string | null;
+  phone: string | null;
+  fullName: string;
+  role: ImsRole;
+  mustChangePassword: boolean;
+  legacyAdminId: number | null;
+}
+
+export interface ImsUserRow {
+  id: number;
+  username: string;
+  email: string | null;
+  phone: string | null;
+  full_name: string;
+  role: ImsRole;
+  is_active: number;
+  must_change_password: number;
+  last_login_at: string | null;
+  created_at: string;
+  deleted_at: string | null;
+}
+
+export interface UserPermissionMatrixItem {
+  id: number;
+  permKey: string;
+  moduleName: string;
+  label: string;
+  description: string | null;
+  isTeacherConfigurable: boolean;
+  defaultGranted: boolean;
+  overrideGranted: boolean | null;
+  effectiveGranted: boolean;
+}
+
+export interface ImsAuditLogRow {
+  id: number;
+  actor_user_id: number | null;
+  actor_role: string | null;
+  actor_email: string | null;
+  action: string;
+  entity_type: string;
+  entity_id: string | null;
+  old_values_json: Record<string, unknown> | null;
+  new_values_json: Record<string, unknown> | null;
+  outcome: 'success' | 'failure';
+  ip_address: string | null;
+  created_at: string;
+}
