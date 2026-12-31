@@ -58,7 +58,7 @@ export function ImsBatchesPage() {
   // Create/Edit Batch
   const [showCreate, setShowCreate] = useState(false);
   const [editingBatch, setEditingBatch] = useState<BatchRow | null>(null);
-  const [courseCategoryFilter, setCourseCategoryFilter] = useState<'all' | 'computer' | 'academic'>('all');
+  const [courseCategoryFilter, setCourseCategoryFilter] = useState<'computer' | 'academic'>('computer');
   const [boardFilter, setBoardFilter] = useState<'all' | 'CBSE' | 'Bihar Board'>('all');
   const [modalError, setModalError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -133,7 +133,7 @@ export function ImsBatchesPage() {
   const openCreateModal = () => {
     setEditingBatch(null);
     setModalError('');
-    setCourseCategoryFilter('all');
+    setCourseCategoryFilter('computer');
     setBoardFilter('all');
     setForm({
       courseId: '',
@@ -151,7 +151,10 @@ export function ImsBatchesPage() {
   const openEditModal = (b: BatchRow) => {
     setEditingBatch(b);
     setModalError('');
-    setCourseCategoryFilter('all');
+    const matchedCourse = courses.find((c) => c.id === b.course_id);
+    setCourseCategoryFilter(
+      matchedCourse?.category === 'academic_coaching' ? 'academic' : 'computer'
+    );
     setBoardFilter('all');
     setForm({
       courseId: String(b.course_id),
@@ -362,14 +365,15 @@ export function ImsBatchesPage() {
             </div>
             <form onSubmit={handleCreateBatch} className="space-y-3">
               {modalError && <ErrorBanner message={modalError} />}
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     setCourseCategoryFilter('computer');
                     setBoardFilter('all');
+                    setForm({ ...form, courseId: '' });
                   }}
-                  className={`rounded-lg px-2 py-1.5 text-xs font-bold border cursor-pointer ${
+                  className={`rounded-lg px-2 py-2 text-xs font-bold border cursor-pointer ${
                     courseCategoryFilter === 'computer'
                       ? 'bg-[#101C3A] text-[#FFC928] border-[#101C3A]'
                       : 'bg-white text-[#101C3A] border-slate-300'
@@ -379,28 +383,17 @@ export function ImsBatchesPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setCourseCategoryFilter('academic')}
-                  className={`rounded-lg px-2 py-1.5 text-xs font-bold border cursor-pointer ${
+                  onClick={() => {
+                    setCourseCategoryFilter('academic');
+                    setForm({ ...form, courseId: '' });
+                  }}
+                  className={`rounded-lg px-2 py-2 text-xs font-bold border cursor-pointer ${
                     courseCategoryFilter === 'academic'
                       ? 'bg-[#F4510B] text-white border-[#F4510B]'
                       : 'bg-white text-[#101C3A] border-slate-300'
                   }`}
                 >
                   Coaching Classes
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCourseCategoryFilter('all');
-                    setBoardFilter('all');
-                  }}
-                  className={`rounded-lg px-2 py-1.5 text-xs font-bold border cursor-pointer ${
-                    courseCategoryFilter === 'all'
-                      ? 'bg-slate-200 text-[#101C3A] border-slate-400'
-                      : 'bg-white text-slate-600 border-slate-300'
-                  }`}
-                >
-                  All Courses
                 </button>
               </div>
               {courseCategoryFilter === 'academic' && (
