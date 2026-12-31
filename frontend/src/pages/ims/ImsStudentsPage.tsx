@@ -1,7 +1,8 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { Camera, Eye, FileUp, Plus, Search, X } from 'lucide-react';
+import { Camera, CreditCard, Eye, FileUp, Plus, Search, X } from 'lucide-react';
 import { apiRequest, formatApiError } from '../../services/apiClient';
 import { ErrorBanner, LoadingState } from '../../components/common/StateViews';
+import { StudentIdCardModal, IdCardStudentData } from '../../components/ims/StudentIdCardModal';
 import { usePageMeta } from '../../hooks/usePageMeta';
 
 interface StudentRow {
@@ -101,6 +102,7 @@ export function ImsStudentsPage() {
   });
 
   const [detail, setDetail] = useState<StudentDetailData | null>(null);
+  const [idCardStudents, setIdCardStudents] = useState<IdCardStudentData[] | null>(null);
 
   usePageMeta('Students — TZP IMS');
 
@@ -258,14 +260,26 @@ export function ImsStudentsPage() {
             Register students with auto TZP-STU IDs, manage photos, documents, courses, and batches.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowCreate(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#F47721] hover:bg-[#D94506] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          Add Student
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {students.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setIdCardStudents(students)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#101C3A] bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-extrabold text-[#101C3A] shadow-sm cursor-pointer"
+            >
+              <CreditCard className="h-4 w-4 text-[#F47721]" />
+              Print ID Cards ({students.length})
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowCreate(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#F47721] hover:bg-[#D94506] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            Add Student
+          </button>
+        </div>
       </div>
 
       {error && <ErrorBanner message={error} />}
@@ -372,14 +386,24 @@ export function ImsStudentsPage() {
                       </button>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => void openDetail(s.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-[#101C3A] hover:border-[#F47721] cursor-pointer"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        Profile
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setIdCardStudents([s])}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-[#101C3A] hover:border-[#F47721] cursor-pointer"
+                        >
+                          <CreditCard className="h-3.5 w-3.5 text-[#F47721]" />
+                          ID Card
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void openDetail(s.id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-[#101C3A] hover:border-[#F47721] cursor-pointer"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          Profile
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -726,9 +750,31 @@ export function ImsStudentsPage() {
                   </p>
                 </div>
               </div>
-              <button type="button" onClick={() => setDetail(null)}>
-                <X className="h-5 w-5 text-slate-400" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setIdCardStudents([
+                      {
+                        ...detail.student,
+                        active_courses:
+                          detail.enrolments.map((e) => e.course_name).join(', ') ||
+                          detail.student.active_courses,
+                        active_batches:
+                          detail.enrolments.map((e) => e.batch_name).join(', ') ||
+                          detail.student.active_batches,
+                      },
+                    ])
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#101C3A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1E2E54] cursor-pointer"
+                >
+                  <CreditCard className="h-3.5 w-3.5 text-[#FFC928]" />
+                  ID Card
+                </button>
+                <button type="button" onClick={() => setDetail(null)}>
+                  <X className="h-5 w-5 text-slate-400" />
+                </button>
+              </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
@@ -816,6 +862,12 @@ export function ImsStudentsPage() {
             </div>
           </div>
         </div>
+      )}
+      {idCardStudents && (
+        <StudentIdCardModal
+          students={idCardStudents}
+          onClose={() => setIdCardStudents(null)}
+        />
       )}
     </div>
   );
