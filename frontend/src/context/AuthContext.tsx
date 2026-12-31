@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import type { AdminUser, ImsUser } from '../types';
 import { apiRequest, setCsrfToken } from '../services/apiClient';
 
@@ -28,10 +28,13 @@ const AuthContext = createContext<AuthContextValue>({
   refreshSession: async () => {},
 });
 
+const IDLE_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes of inactivity
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<ImsUser | null>(null);
   const [permissions, setPermissions] = useState<string[]>([]);
   const [checking, setChecking] = useState(true);
+  const lastActivityRef = useRef<number>(Date.now());
 
   const refreshSession = useCallback(async () => {
     try {
@@ -93,15 +96,50 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await imsLogin(email, password);
   };
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       await apiRequest('/ims/auth/logout', { method: 'POST' });
+    } catch {
+      // Ignore network errors on forced/idle logout
     } finally {
       setUser(null);
       setPermissions([]);
       setCsrfToken(null);
     }
-  };
+  }, []);
+
+  // Auto-logout after 15 minutes of inactivity (including phone sleep / background)
+  useEffect(() => {
+    if (!user) return;
+    lastActivityRef.current = Date.now();
+
+    const markActive = () => {
+      lastActivityRef.current = Date.now();
+    };
+
+    const checkIdle = () => {
+      if (Date.now() - lastActivityRef.current >= IDLE_TIMEOUT_MS) {
+        void logout();
+      }
+    };
+
+    const onVisibility = () => {
+      if (!document.hidden) {
+        checkIdle();
+      }
+    };
+
+    const events: Array<keyof WindowEventMap> = ['pointerdown', 'keydown', 'touchstart', 'scroll'];
+    events.forEach((ev) => window.addEventListener(ev, markActive, { passive: true }));
+    document.addEventListener('visibilitychange', onVisibility);
+    const intervalId = window.setInterval(checkIdle, 15_000);
+
+    return () => {
+      events.forEach((ev) => window.removeEventListener(ev, markActive));
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.clearInterval(intervalId);
+    };
+  }, [user, logout]);
 
   const admin = useMemo<AdminUser | null>(() => {
     if (!user || user.role !== 'ADMIN') return null;
