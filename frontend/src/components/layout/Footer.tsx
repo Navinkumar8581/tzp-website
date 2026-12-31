@@ -63,6 +63,11 @@ export function Footer() {
                   {t('Online Admission', 'ऑनलाइन एडमिशन')}
                 </Link>
               </li>
+              <li>
+                <Link to="/login" className="hover:text-[#FFC928] font-semibold text-[#FFC928] transition-colors">
+                  {t('IMS Portal Login', 'IMS पोर्टल लॉगिन')}
+                </Link>
+              </li>
             </ul>
           </div>
 

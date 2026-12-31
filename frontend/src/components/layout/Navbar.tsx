@@ -1,6 +1,6 @@
 ﻿import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { ArrowRight, MapPin, Menu, Moon, Phone, Sun, X } from 'lucide-react';
+import { ArrowRight, LogIn, MapPin, Menu, Moon, Phone, Sun, X } from 'lucide-react';
 import { TzpLogo } from '../common/TzpLogo';
 import { SocialButtons } from '../common/SocialButtons';
 import { useSite } from '../../context/SiteContext';
@@ -95,6 +95,14 @@ export function Navbar() {
           </a>
 
           <Link
+            to="/login"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#101C3A] px-3.5 xl:px-4 py-2 text-[13px] font-bold text-white hover:bg-[#192A56] transition-colors whitespace-nowrap"
+          >
+            <LogIn className="h-4 w-4 text-[#FFC928]" />
+            Portal Login
+          </Link>
+
+          <Link
             to="/admission"
             className="tzp-cta-btn inline-flex items-center gap-1.5 rounded-lg bg-[#F4510B] px-3.5 xl:px-4 py-2 text-[13px] font-bold text-white hover:bg-[#D94506] transition-colors whitespace-nowrap"
           >
@@ -103,8 +111,16 @@ export function Navbar() {
           </Link>
         </div>
 
-        {/* Mobile Actions: Dark Mode Toggle + Orange Hamburger */}
-        <div className="flex lg:hidden items-center gap-2 shrink-0">
+        {/* Mobile Actions: Portal Login + Dark Mode Toggle + Orange Hamburger */}
+        <div className="flex lg:hidden items-center gap-1.5 shrink-0">
+          <Link
+            to="/login"
+            onClick={() => setOpen(false)}
+            className="inline-flex h-10 items-center gap-1 rounded-lg bg-[#101C3A] px-2.5 text-xs font-bold text-white hover:bg-[#192A56] transition-colors"
+          >
+            <LogIn className="h-3.5 w-3.5 text-[#FFC928]" />
+            Login
+          </Link>
           <button
             type="button"
             onClick={toggleTheme}
@@ -153,6 +169,14 @@ export function Navbar() {
             ))}
 
             <div className="mt-2 pt-3 border-t border-neutral-200 space-y-2.5">
+              <Link
+                to="/login"
+                onClick={() => setOpen(false)}
+                className="flex items-center justify-center gap-2 rounded-lg bg-[#101C3A] px-3 py-2.5 text-xs font-bold text-white hover:bg-[#192A56]"
+              >
+                <LogIn className="h-4 w-4 text-[#FFC928]" />
+                IMS Portal Login (Admin / Teacher / Student / Parent)
+              </Link>
               <div className="grid grid-cols-2 gap-2">
                 <a
                   href={`tel:${contact.phone_number}`}

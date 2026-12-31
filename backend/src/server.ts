@@ -40,7 +40,12 @@ app.use(
   })
 );
 
-const mobileAppOrigins = new Set(['https://localhost', 'capacitor://localhost']);
+const mobileAppOrigins = new Set([
+  'https://localhost',
+  'capacitor://localhost',
+  'http://localhost:5173',
+  'http://localhost:4173',
+]);
 
 app.use(
   cors({

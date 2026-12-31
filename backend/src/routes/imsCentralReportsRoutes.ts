@@ -28,8 +28,14 @@ function parseReportParams(query: Record<string, unknown>): ReportFilterParams {
     typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
 
   return {
-    category: typeof query.category === 'string' ? query.category : 'student',
-    subType: typeof query.subType === 'string' ? query.subType : 'profile',
+    category:
+      typeof query.category === 'string'
+        ? query.category.replace(/[^a-z0-9_-]/gi, '').slice(0, 32) || 'student'
+        : 'student',
+    subType:
+      typeof query.subType === 'string'
+        ? query.subType.replace(/[^a-z0-9_-]/gi, '').slice(0, 32) || 'profile'
+        : 'profile',
     courseId: query.courseId ? Number(query.courseId) || null : null,
     batchId: query.batchId ? Number(query.batchId) || null : null,
     subjectId: query.subjectId ? Number(query.subjectId) || null : null,
@@ -479,7 +485,13 @@ imsCentralReportsRouter.get('/export/csv', requireRole('ADMIN', 'TEACHER'), asyn
     }
 
     const headers = Object.keys(result.rows[0]);
-    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const esc = (v: unknown) => {
+      let s = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(s) && !/^-\d+(\.\d+)?$/.test(s)) {
+        s = `'${s}`;
+      }
+      return `"${s.replace(/"/g, '""')}"`;
+    };
     const csv = [
       headers.join(','),
       ...result.rows.map((r) => headers.map((h) => esc(r[h])).join(',')),

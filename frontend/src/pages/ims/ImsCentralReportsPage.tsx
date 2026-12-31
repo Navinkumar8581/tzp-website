@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, Filter, Printer, RotateCcw, Trash2 } from 'lucide-react';
-import { apiRequest } from '../../services/apiClient';
+import { apiRequest, getApiBaseUrl } from '../../services/apiClient';
 import { useAuth } from '../../context/AuthContext';
 import { ErrorBanner, LoadingState } from '../../components/common/StateViews';
 import { TzpLogo } from '../../components/common/TzpLogo';
@@ -180,7 +180,7 @@ export function ImsCentralReportsPage() {
     setExporting(true);
     setError('');
     try {
-      const res = await fetch(`/api/v1/ims/reports/export/csv?${buildQueryParams(false)}`, {
+      const res = await fetch(`${getApiBaseUrl()}/ims/reports/export/csv?${buildQueryParams(false)}`, {
         credentials: 'include',
       });
       if (!res.ok) {
