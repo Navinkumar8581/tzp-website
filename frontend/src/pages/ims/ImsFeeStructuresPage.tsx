@@ -184,6 +184,9 @@ export function ImsFeeStructuresPage() {
               </p>
               <div className="pt-2 border-t border-slate-100 text-xs space-y-1">
                 <p>Course Fee: <span className="font-bold">₹{Number(fs.total_course_fee).toLocaleString('en-IN')}</span></p>
+                {Number(fs.monthly_fee) > 0 && (
+                  <p>Monthly Fee: <span className="font-bold text-[#F47721]">₹{Number(fs.monthly_fee).toLocaleString('en-IN')}/month</span></p>
+                )}
                 <p>Admission Fee: <span className="font-bold">₹{Number(fs.admission_fee).toLocaleString('en-IN')}</span></p>
                 <p>Installments: <span className="font-bold">{fs.installment_count}</span> • Late Fee: ₹{fs.late_fee_per_day}/day</p>
               </div>
@@ -248,9 +251,50 @@ export function ImsFeeStructuresPage() {
                   </select>
                 </div>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-[#101C3A] mb-1">Course Fee (₹) *</label>
+                  <label className="block text-xs font-bold text-[#101C3A] mb-1">Monthly Fee (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={form.monthlyFee}
+                    onChange={(e) => {
+                      const monthly = e.target.value;
+                      const mNum = Number(monthly) || 0;
+                      const count = Number(form.installmentCount) || 1;
+                      setForm({
+                        ...form,
+                        monthlyFee: monthly,
+                        totalCourseFee: mNum > 0 ? String(mNum * count) : form.totalCourseFee,
+                      });
+                    }}
+                    placeholder="e.g. 500"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#101C3A] mb-1">Installments (Months) *</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="36"
+                    required
+                    value={form.installmentCount}
+                    onChange={(e) => {
+                      const countStr = e.target.value;
+                      const count = Number(countStr) || 1;
+                      const mNum = Number(form.monthlyFee) || 0;
+                      setForm({
+                        ...form,
+                        installmentCount: countStr,
+                        totalCourseFee: mNum > 0 ? String(mNum * count) : form.totalCourseFee,
+                      });
+                    }}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#101C3A] mb-1">Total Course Fee (₹) *</label>
                   <input
                     type="number"
                     min="0"
@@ -270,19 +314,10 @@ export function ImsFeeStructuresPage() {
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-[#101C3A] mb-1">Installments *</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="36"
-                    required
-                    value={form.installmentCount}
-                    onChange={(e) => setForm({ ...form, installmentCount: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
               </div>
+              <p className="text-[11px] text-slate-500">
+                Tip for Monthly Fees: Enter <strong>Monthly Fee</strong> (e.g. ₹500) and <strong>Installments</strong> (e.g. 12 months) — Total Course Fee auto-calculates (₹6,000) into 12 monthly installments.
+              </p>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"

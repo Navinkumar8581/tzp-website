@@ -14,6 +14,9 @@ interface FeeDashboardData {
     totalOutstanding: number;
     todayCollection: number;
     monthlyCollection: number;
+    monthlyExpected?: number;
+    monthlyInstallmentPaid?: number;
+    monthlyPending?: number;
     overdueCount: number;
     overdueAmount: number;
   };
@@ -91,6 +94,45 @@ export function ImsFeesDashboardPage() {
             <FileSpreadsheet className="h-4 w-4" />
             Reports
           </Link>
+        </div>
+      </div>
+
+      {/* Monthly Target vs Received vs Pending */}
+      <div className="rounded-2xl border border-[#101C3A]/15 bg-white p-5 shadow-xs space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 className="text-base font-extrabold text-[#101C3A]">
+              Monthly Collection Summary ({data.month})
+            </h2>
+            <p className="text-xs text-slate-500">
+              Expected installments due this month vs received vs remaining pending.
+            </p>
+          </div>
+          <span className="inline-flex items-center rounded-full bg-[#101C3A] px-3 py-1 text-xs font-extrabold text-[#FFC928] w-fit">
+            {summary.monthlyExpected && summary.monthlyExpected > 0
+              ? `${Math.min(100, Math.round((summary.monthlyCollection / summary.monthlyExpected) * 100))}% Collected`
+              : 'No installments due this month'}
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+            <p className="text-[11px] font-bold uppercase text-slate-500">Expected This Month</p>
+            <p className="text-xl font-extrabold text-[#101C3A] mt-0.5">
+              ₹{(summary.monthlyExpected ?? 0).toLocaleString('en-IN')}
+            </p>
+          </div>
+          <div className="rounded-xl bg-[#ECFDF5] border border-[#16A36A]/30 p-3.5">
+            <p className="text-[11px] font-bold uppercase text-[#16A36A]">Received This Month</p>
+            <p className="text-xl font-extrabold text-[#16A36A] mt-0.5">
+              ₹{summary.monthlyCollection.toLocaleString('en-IN')}
+            </p>
+          </div>
+          <div className="rounded-xl bg-[#FFF8EB] border border-[#F47721]/30 p-3.5">
+            <p className="text-[11px] font-bold uppercase text-[#F47721]">Pending This Month</p>
+            <p className="text-xl font-extrabold text-[#F47721] mt-0.5">
+              ₹{(summary.monthlyPending ?? 0).toLocaleString('en-IN')}
+            </p>
+          </div>
         </div>
       </div>
 

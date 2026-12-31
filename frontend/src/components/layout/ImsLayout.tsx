@@ -197,7 +197,7 @@ export function ImsLayout({ allowedRoles }: { allowedRoles: ImsRole[] }) {
   return (
     <div className="min-h-screen flex bg-[#F5F7FB]">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col bg-[#101C3A] text-white shrink-0">
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col bg-[#101C3A] text-white shrink-0 print:hidden">
         {sidebarContent}
       </aside>
 
@@ -230,7 +230,7 @@ export function ImsLayout({ allowedRoles }: { allowedRoles: ImsRole[] }) {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-6 py-3">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-6 py-3 print:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"

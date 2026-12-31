@@ -1,8 +1,9 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { Banknote, FileText, Percent, Plus, Receipt, Search, X, XCircle } from 'lucide-react';
+import { Banknote, FileText, Percent, Plus, Printer, Receipt, Search, X, XCircle } from 'lucide-react';
 import { apiRequest } from '../../services/apiClient';
 import { ErrorBanner, LoadingState } from '../../components/common/StateViews';
 import { FeeReceiptModal, ReceiptViewData } from '../../components/ims/FeeReceiptModal';
+import { DemandBillModal } from '../../components/ims/DemandBillModal';
 import { usePageMeta } from '../../hooks/usePageMeta';
 
 interface FeeAccountRow {
@@ -72,6 +73,7 @@ export function ImsFeeCollectionPage() {
   const [payForm, setPayForm] = useState({
     amount: '',
     paymentMethod: 'Cash' as 'Cash' | 'UPI' | 'Bank Transfer' | 'Other',
+    paymentDate: new Date().toISOString().slice(0, 10),
     transactionRef: '',
     installmentId: '',
     isAdvance: false,
@@ -93,6 +95,7 @@ export function ImsFeeCollectionPage() {
     receipt: ReceiptViewData;
     institute: Record<string, string> | null;
   } | null>(null);
+  const [showDemandBills, setShowDemandBills] = useState(false);
 
   usePageMeta('Fee Collection & Receipts — TZP IMS');
 
@@ -198,6 +201,7 @@ export function ImsFeeCollectionPage() {
           installmentId: payForm.installmentId ? Number(payForm.installmentId) : null,
           amount: Number(payForm.amount),
           paymentMethod: payForm.paymentMethod,
+          paymentDate: payForm.paymentDate || undefined,
           transactionRef: payForm.transactionRef.trim() || null,
           isAdvance: payForm.isAdvance,
           remarks: payForm.remarks.trim() || null,
@@ -206,6 +210,7 @@ export function ImsFeeCollectionPage() {
       setPayForm({
         amount: '',
         paymentMethod: 'Cash',
+        paymentDate: new Date().toISOString().slice(0, 10),
         transactionRef: '',
         installmentId: '',
         isAdvance: false,
@@ -272,14 +277,26 @@ export function ImsFeeCollectionPage() {
             Manage student fee accounts, partial/advance payments, concessions, and PDF receipts.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void openCreateModal()}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#F47721] hover:bg-[#D94506] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          New Fee Account
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {accounts.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowDemandBills(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#101C3A] bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-extrabold text-[#101C3A] shadow-sm cursor-pointer"
+            >
+              <Printer className="h-4 w-4 text-[#F47721]" />
+              Print Demand Bills ({accounts.length})
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void openCreateModal()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#F47721] hover:bg-[#D94506] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            New Fee Account
+          </button>
+        </div>
       </div>
 
       {error && <ErrorBanner message={error} />}
@@ -497,7 +514,7 @@ export function ImsFeeCollectionPage() {
                   <Banknote className="h-4 w-4 text-[#F47721]" />
                   Record Offline Payment
                 </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
                   <input
                     type="number"
                     min="1"
@@ -523,6 +540,14 @@ export function ImsFeeCollectionPage() {
                     <option value="Bank Transfer">Bank Transfer</option>
                     <option value="Other">Other</option>
                   </select>
+                  <input
+                    type="date"
+                    required
+                    value={payForm.paymentDate}
+                    onChange={(e) => setPayForm({ ...payForm, paymentDate: e.target.value })}
+                    title="Payment Date (Back-date supported)"
+                    className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold"
+                  />
                   <input
                     value={payForm.transactionRef}
                     onChange={(e) => setPayForm({ ...payForm, transactionRef: e.target.value })}
@@ -729,6 +754,14 @@ export function ImsFeeCollectionPage() {
           receipt={receiptView.receipt}
           institute={receiptView.institute}
           onClose={() => setReceiptView(null)}
+        />
+      )}
+
+      {/* Bulk Demand Bills Modal (4 per A4 page) */}
+      {showDemandBills && (
+        <DemandBillModal
+          accounts={accounts}
+          onClose={() => setShowDemandBills(false)}
         />
       )}
     </div>

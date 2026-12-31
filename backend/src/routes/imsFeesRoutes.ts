@@ -949,6 +949,35 @@ imsFeesRouter.post(
         [totalPaid, remainingBalance, advanceAmount, accStatus, receipt.fee_account_id]
       );
 
+      // Recompute installment paid amounts & statuses from remaining totalPaid
+      const [instRows] = await conn.query(
+        `SELECT id, amount_due, due_date
+         FROM fee_installments
+         WHERE fee_account_id = ?
+         ORDER BY installment_number ASC FOR UPDATE`,
+        [receipt.fee_account_id]
+      );
+      let poolLeft = totalPaid;
+      const todayStr = new Date().toISOString().slice(0, 10);
+      for (const inst of instRows as Array<{ id: number; amount_due: string; due_date: string }>) {
+        const dueAmt = Number(inst.amount_due);
+        const instPaid = Math.min(poolLeft, dueAmt);
+        poolLeft = Math.max(0, Math.round((poolLeft - instPaid) * 100) / 100);
+        const dueStr = String(inst.due_date).slice(0, 10);
+        const instStatus =
+          instPaid >= dueAmt
+            ? 'Paid'
+            : instPaid > 0
+              ? 'Partial'
+              : dueStr < todayStr
+                ? 'Overdue'
+                : 'Pending';
+        await conn.query(
+          `UPDATE fee_installments SET amount_paid = ?, status = ? WHERE id = ?`,
+          [instPaid, instStatus, inst.id]
+        );
+      }
+
       let refundReference: string | null = null;
       if (body.processRefund) {
         const refundDate = body.refundDate || new Date().toISOString().slice(0, 10);
@@ -1127,6 +1156,23 @@ imsFeesRouter.get(
         [month]
       )) as [Array<{ monthly_collection: string }>, unknown];
 
+      const [[monthDueStats]] = (await pool.query(
+        `SELECT
+           COALESCE(SUM(amount_due), 0) AS monthly_expected,
+           COALESCE(SUM(amount_paid), 0) AS monthly_installment_paid,
+           COALESCE(SUM(GREATEST(amount_due - amount_paid, 0)), 0) AS monthly_pending
+         FROM fee_installments
+         WHERE DATE_FORMAT(due_date, '%Y-%m') = ?`,
+        [month]
+      )) as [
+        Array<{
+          monthly_expected: string;
+          monthly_installment_paid: string;
+          monthly_pending: string;
+        }>,
+        unknown,
+      ];
+
       const [[overdueStats]] = (await pool.query(
         `SELECT COUNT(*) AS overdue_count,
                 COALESCE(SUM(amount_due - amount_paid), 0) AS overdue_amount
@@ -1174,6 +1220,9 @@ imsFeesRouter.get(
           totalOutstanding: Number(accSummary.total_outstanding),
           todayCollection: Number(todayColl.today_collection),
           monthlyCollection: Number(monthColl.monthly_collection),
+          monthlyExpected: Number(monthDueStats.monthly_expected),
+          monthlyInstallmentPaid: Number(monthDueStats.monthly_installment_paid),
+          monthlyPending: Number(monthDueStats.monthly_pending),
           overdueCount: Number(overdueStats.overdue_count),
           overdueAmount: Number(overdueStats.overdue_amount),
         },

@@ -158,7 +158,7 @@ export function StudentIdCardModal({
   onClose,
 }: StudentIdCardModalProps) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 print:static print:bg-white print:p-0">
+    <div className="ims-print-modal fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 print:static print:bg-white print:p-0">
       <div className="w-full max-w-4xl max-h-[92vh] flex flex-col rounded-2xl bg-white shadow-2xl overflow-hidden print:max-h-none print:shadow-none print:rounded-none">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 print:hidden">
           <div>

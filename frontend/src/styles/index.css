@@ -312,4 +312,34 @@ html.dark .to-\[\#FFFFFF\] {
     border: 1px solid #d1d5db !important;
     padding: 5px 8px !important;
   }
+
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+
+  body:has(.ims-print-modal) #root * {
+    visibility: hidden !important;
+  }
+
+  body:has(.ims-print-modal) .ims-print-modal,
+  body:has(.ims-print-modal) .ims-print-modal * {
+    visibility: visible !important;
+  }
+
+  body:has(.ims-print-modal) .ims-print-modal {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: block !important;
+    overflow: visible !important;
+  }
+
+  body:has(.ims-print-modal) .ims-print-modal .print\:hidden {
+    display: none !important;
+  }
 }

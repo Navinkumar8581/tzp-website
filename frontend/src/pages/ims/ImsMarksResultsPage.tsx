@@ -374,7 +374,7 @@ export function ImsMarksResultsPage() {
                       <th className="px-4 py-3">Student</th>
                       <th className="px-4 py-3">Attendance</th>
                       <th className="px-4 py-3">Marks (Max {selectedExam?.total_marks})</th>
-                      {user?.role === 'ADMIN' && <th className="px-4 py-3">Grace</th>}
+                      {user?.role === 'ADMIN' && <th className="px-4 py-3">Grace Marks (0 if none)</th>}
                       <th className="px-4 py-3">Remarks</th>
                       <th className="px-4 py-3 text-right">Status / Correct</th>
                     </tr>

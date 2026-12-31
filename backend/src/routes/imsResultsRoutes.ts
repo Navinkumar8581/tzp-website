@@ -196,12 +196,12 @@ imsResultsRouter.post(
         const effectiveMarks = rec.attendanceStatus === 'Present' ? rec.marksObtained : 0;
         const effectiveGrace = rec.attendanceStatus === 'Present' ? rec.graceMarks : 0;
 
-        if (effectiveMarks > body.maxMarks) {
+        if (effectiveMarks + effectiveGrace > body.maxMarks) {
           await conn.rollback();
           sendError(
             res,
             400,
-            `Awarded marks (${effectiveMarks}) cannot exceed maximum marks (${body.maxMarks}).`,
+            `Awarded marks + grace (${effectiveMarks + effectiveGrace}) cannot exceed maximum marks (${body.maxMarks}).`,
             'MARKS_EXCEED_MAX'
           );
           return;
@@ -484,12 +484,12 @@ imsResultsRouter.patch(
       const nextAtt = body.attendanceStatus ?? existing.attendance_status;
       const nextMarks = nextAtt === 'Present' ? body.marksObtained : 0;
 
-      if (nextMarks > Number(existing.max_marks)) {
+      if (nextMarks + nextGrace > Number(existing.max_marks)) {
         await conn.rollback();
         sendError(
           res,
           400,
-          `Marks (${nextMarks}) cannot exceed maximum marks (${existing.max_marks}).`,
+          `Marks + grace (${nextMarks + nextGrace}) cannot exceed maximum marks (${existing.max_marks}).`,
           'MARKS_EXCEED_MAX'
         );
         return;

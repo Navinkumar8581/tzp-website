@@ -1,4 +1,5 @@
-import { Printer, X } from 'lucide-react';
+import { useState } from 'react';
+import { Grid2x2, Printer, X } from 'lucide-react';
 import { TzpLogo } from '../common/TzpLogo';
 
 export interface ReceiptViewData {
@@ -33,12 +34,133 @@ export function FeeReceiptModal({
   } | null;
   onClose: () => void;
 }) {
+  const [fourUp, setFourUp] = useState(false);
+
+  const renderReceiptSlip = (compact: boolean, keyIdx?: number) => (
+    <div
+      key={keyIdx}
+      className={`break-inside-avoid bg-white text-[#101C3A] ${
+        compact
+          ? 'rounded-xl border border-[#101C3A] p-3 space-y-2 text-[10px]'
+          : 'p-6 space-y-5 text-xs'
+      }`}
+    >
+      {/* Header */}
+      <div className={`flex items-start justify-between border-b-2 border-[#101C3A] ${compact ? 'pb-2' : 'pb-4'}`}>
+        <div>
+          <div className={compact ? 'scale-75 origin-top-left -mb-2' : ''}>
+            <TzpLogo />
+          </div>
+          <p className={`text-slate-600 ${compact ? 'mt-1 text-[9px]' : 'mt-2 text-[11px] max-w-xs'}`}>
+            {institute?.address || 'Sherpur, Near Bank of Baroda, Muzaffarpur, Bihar, India'}
+          </p>
+          <p className={`text-slate-600 ${compact ? 'text-[9px]' : 'text-[11px]'}`}>
+            Phone: {institute?.phone_number || '8581897198'} • {institute?.email || 'techzenpathshala@gmail.com'}
+          </p>
+        </div>
+        <div className="text-right shrink-0">
+          <p className="text-[9px] font-bold uppercase text-slate-500">Receipt No.</p>
+          <p className={`font-mono font-extrabold text-[#F47721] ${compact ? 'text-[11px]' : 'text-sm'}`}>
+            {receipt.receipt_number}
+          </p>
+          <span
+            className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[9px] font-extrabold uppercase ${
+              receipt.status === 'Issued'
+                ? 'bg-[#16A36A]/15 text-[#16A36A]'
+                : 'bg-[#DC3545]/15 text-[#DC3545]'
+            }`}
+          >
+            {receipt.status}
+          </span>
+        </div>
+      </div>
+
+      {receipt.status === 'Cancelled' && (
+        <div className="rounded-lg border border-[#DC3545] bg-red-50 p-2 text-[#DC3545] font-bold text-[10px]">
+          CANCELLED RECEIPT — Reason: {receipt.cancelled_reason || 'Cancelled by Admin'}
+        </div>
+      )}
+
+      {/* Student & Payment Details */}
+      <div className={`grid grid-cols-2 gap-2 rounded-lg bg-slate-50 border border-slate-200 ${compact ? 'p-2' : 'p-4 gap-3 rounded-xl'}`}>
+        <div>
+          <p className="text-slate-500">Student Name</p>
+          <p className={`font-extrabold ${compact ? 'text-[11px]' : 'text-sm'}`}>{receipt.student_name}</p>
+          <p className="font-mono text-[10px] text-[#F47721] font-bold">{receipt.student_code}</p>
+        </div>
+        <div>
+          <p className="text-slate-500">Course &amp; Batch</p>
+          <p className="font-bold truncate">{receipt.course_name}</p>
+          <p className="text-[10px] text-slate-600 truncate">{receipt.batch_name}</p>
+        </div>
+        <div>
+          <p className="text-slate-500">Payment Date</p>
+          <p className="font-bold">{String(receipt.payment_date).slice(0, 10)}</p>
+        </div>
+        <div>
+          <p className="text-slate-500">Payment Method</p>
+          <p className="font-bold">
+            {receipt.payment_method}
+            {receipt.transaction_ref ? ` (${receipt.transaction_ref})` : ''}
+          </p>
+        </div>
+      </div>
+
+      {/* Financial Summary */}
+      <div className="rounded-lg border border-slate-200 overflow-hidden">
+        <table className="w-full text-left">
+          <tbody className="divide-y divide-slate-100">
+            <tr>
+              <td className={compact ? 'px-2.5 py-1 text-slate-600' : 'px-4 py-2.5 text-slate-600'}>Previous Balance</td>
+              <td className={`${compact ? 'px-2.5 py-1' : 'px-4 py-2.5'} text-right font-bold`}>
+                ₹{Number(receipt.previous_balance).toLocaleString('en-IN')}
+              </td>
+            </tr>
+            <tr className="bg-[#FFF8EB]">
+              <td className={`${compact ? 'px-2.5 py-1' : 'px-4 py-2.5'} font-extrabold text-[#101C3A]`}>Amount Received</td>
+              <td className={`${compact ? 'px-2.5 py-1 text-xs' : 'px-4 py-2.5 text-base'} text-right font-extrabold text-[#16A36A]`}>
+                ₹{Number(receipt.amount_received).toLocaleString('en-IN')}
+              </td>
+            </tr>
+            <tr>
+              <td className={`${compact ? 'px-2.5 py-1' : 'px-4 py-2.5'} font-bold text-[#101C3A]`}>Remaining Balance</td>
+              <td className={`${compact ? 'px-2.5 py-1' : 'px-4 py-2.5'} text-right font-extrabold text-[#F47721]`}>
+                ₹{Number(receipt.remaining_balance).toLocaleString('en-IN')}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div className="flex items-center justify-between pt-1 text-[9px] text-slate-500">
+        <span>Issued by: {receipt.issued_by_name || 'TZP Office'}</span>
+        <span className="font-bold text-[#101C3A]">Authorized Signature</span>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-xl rounded-2xl bg-white shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 print:hidden">
+    <div className="ims-print-modal fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 print:static print:bg-white print:p-0">
+      <div
+        className={`w-full max-h-[92vh] flex flex-col rounded-2xl bg-white shadow-2xl overflow-hidden print:max-w-none print:max-h-none print:rounded-none print:shadow-none print:overflow-visible ${
+          fourUp ? 'max-w-4xl' : 'max-w-xl'
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3 print:hidden">
           <h3 className="text-sm font-extrabold text-[#101C3A]">Official Fee Receipt</h3>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setFourUp((v) => !v)}
+              className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-extrabold cursor-pointer ${
+                fourUp
+                  ? 'border-[#101C3A] bg-[#101C3A] text-[#FFC928]'
+                  : 'border-slate-300 bg-white text-[#101C3A]'
+              }`}
+            >
+              <Grid2x2 className="h-3.5 w-3.5" />
+              {fourUp ? '4-per-Page (Active)' : '4-per-Page Layout'}
+            </button>
             <button
               type="button"
               onClick={() => window.print()}
@@ -47,111 +169,20 @@ export function FeeReceiptModal({
               <Printer className="h-3.5 w-3.5" />
               Print / Save PDF
             </button>
-            <button type="button" onClick={onClose} className="p-1 text-slate-400 hover:text-slate-700">
+            <button type="button" onClick={onClose} className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer">
               <X className="h-5 w-5" />
             </button>
           </div>
         </div>
 
-        <div className="p-6 space-y-5 text-xs text-[#101C3A]">
-          {/* Header */}
-          <div className="flex items-start justify-between border-b-2 border-[#101C3A] pb-4">
-            <div>
-              <TzpLogo />
-              <p className="mt-2 text-[11px] text-slate-600 max-w-xs">
-                {institute?.address || 'Sherpur, Near Bank of Baroda, Muzaffarpur, Bihar, India'}
-              </p>
-              <p className="text-[11px] text-slate-600">
-                Phone: {institute?.phone_number || '8581897198'} •{' '}
-                {institute?.email || 'techzenpathshala@gmail.com'}
-              </p>
+        <div className="flex-1 overflow-y-auto print:overflow-visible">
+          {fourUp ? (
+            <div className="p-4 grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-3 print:p-0">
+              {[0, 1, 2, 3].map((idx) => renderReceiptSlip(true, idx))}
             </div>
-            <div className="text-right">
-              <p className="text-[10px] font-bold uppercase text-slate-500">Receipt No.</p>
-              <p className="font-mono text-sm font-extrabold text-[#F47721]">
-                {receipt.receipt_number}
-              </p>
-              <span
-                className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
-                  receipt.status === 'Issued'
-                    ? 'bg-[#16A36A]/15 text-[#16A36A]'
-                    : 'bg-[#DC3545]/15 text-[#DC3545]'
-                }`}
-              >
-                {receipt.status}
-              </span>
-            </div>
-          </div>
-
-          {receipt.status === 'Cancelled' && (
-            <div className="rounded-xl border border-[#DC3545] bg-red-50 p-3 text-[#DC3545] font-bold">
-              CANCELLED RECEIPT — Reason: {receipt.cancelled_reason || 'Cancelled by Admin'}
-            </div>
+          ) : (
+            renderReceiptSlip(false)
           )}
-
-          {/* Student & Payment Details */}
-          <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-4 border border-slate-200">
-            <div>
-              <p className="text-slate-500">Student Name</p>
-              <p className="font-extrabold text-sm">{receipt.student_name}</p>
-              <p className="font-mono text-[11px] text-[#F47721] font-bold">{receipt.student_code}</p>
-            </div>
-            <div>
-              <p className="text-slate-500">Course &amp; Batch</p>
-              <p className="font-bold">{receipt.course_name}</p>
-              <p className="text-[11px] text-slate-600">{receipt.batch_name}</p>
-            </div>
-            <div>
-              <p className="text-slate-500">Payment Date</p>
-              <p className="font-bold">{String(receipt.payment_date).slice(0, 10)}</p>
-            </div>
-            <div>
-              <p className="text-slate-500">Payment Method</p>
-              <p className="font-bold">
-                {receipt.payment_method}
-                {receipt.transaction_ref ? ` (Ref: ${receipt.transaction_ref})` : ''}
-              </p>
-            </div>
-          </div>
-
-          {/* Financial Summary */}
-          <div className="rounded-xl border border-slate-200 overflow-hidden">
-            <table className="w-full text-left">
-              <tbody className="divide-y divide-slate-100">
-                <tr>
-                  <td className="px-4 py-2.5 text-slate-600">Previous Balance</td>
-                  <td className="px-4 py-2.5 text-right font-bold">
-                    ₹{Number(receipt.previous_balance).toLocaleString('en-IN')}
-                  </td>
-                </tr>
-                <tr className="bg-[#FFF8EB]">
-                  <td className="px-4 py-2.5 font-extrabold text-[#101C3A]">Amount Received</td>
-                  <td className="px-4 py-2.5 text-right font-extrabold text-base text-[#16A36A]">
-                    ₹{Number(receipt.amount_received).toLocaleString('en-IN')}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="px-4 py-2.5 font-bold text-[#101C3A]">Remaining Balance</td>
-                  <td className="px-4 py-2.5 text-right font-extrabold text-[#F47721]">
-                    ₹{Number(receipt.remaining_balance).toLocaleString('en-IN')}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          {/* Footer Signature */}
-          <div className="pt-6 flex items-end justify-between text-[11px] text-slate-500">
-            <div>
-              <p>Issued By: {receipt.issued_by_name || 'TZP Office'}</p>
-              <p>Computer-generated official receipt.</p>
-            </div>
-            <div className="text-right">
-              <div className="w-40 border-t border-slate-400 pt-1 font-bold text-[#101C3A]">
-                Authorized Signature
-              </div>
-            </div>
-          </div>
         </div>
       </div>
     </div>
