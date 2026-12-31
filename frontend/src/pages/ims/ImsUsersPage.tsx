@@ -10,7 +10,7 @@ import {
   UserX,
   X,
 } from 'lucide-react';
-import { apiRequest } from '../../services/apiClient';
+import { ApiError, apiRequest } from '../../services/apiClient';
 import type { ImsRole, ImsUserRow, UserPermissionMatrixItem } from '../../types';
 import { ErrorBanner, LoadingState } from '../../components/common/StateViews';
 import { usePageMeta } from '../../hooks/usePageMeta';
@@ -33,6 +33,7 @@ export function ImsUsersPage() {
   // Create Modal
   const [showCreate, setShowCreate] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
   const [createForm, setCreateForm] = useState({
     username: '',
     fullName: '',
@@ -82,6 +83,7 @@ export function ImsUsersPage() {
   const handleCreateUser = async (e: FormEvent) => {
     e.preventDefault();
     setCreating(true);
+    setCreateError('');
     setError('');
     try {
       await apiRequest('/ims/admin/users', {
@@ -100,7 +102,15 @@ export function ImsUsersPage() {
       });
       await loadUsers();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create user');
+      if (err instanceof ApiError && err.details) {
+        const fieldMsgs = Object.entries(err.details)
+          .map(([k, msgs]) => `${k}: ${(msgs ?? []).join(', ')}`)
+          .filter(Boolean)
+          .join(' | ');
+        setCreateError(fieldMsgs || err.message);
+      } else {
+        setCreateError(err instanceof Error ? err.message : 'Failed to create user');
+      }
     } finally {
       setCreating(false);
     }
@@ -399,6 +409,7 @@ export function ImsUsersPage() {
               </button>
             </div>
             <form onSubmit={handleCreateUser} className="space-y-3.5">
+              {createError && <ErrorBanner message={createError} />}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-[#101C3A] mb-1">Role *</label>

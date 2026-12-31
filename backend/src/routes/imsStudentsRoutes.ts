@@ -159,7 +159,7 @@ imsStudentsRouter.post('/', validateBody(imsStudentCreateSchema), async (req, re
       fullName: string;
       dateOfBirth?: string | null;
       gender?: string | null;
-      mobile: string;
+      mobile?: string | null;
       whatsappNumber?: string | null;
       email?: string | null;
       address: string;
@@ -180,12 +180,14 @@ imsStudentsRouter.post('/', validateBody(imsStudentCreateSchema), async (req, re
 
     await conn.beginTransaction();
 
-    // Duplicate student prevention: same name + same mobile or guardian mobile
+    // Duplicate student prevention: same name + same mobile (if provided) or guardian mobile
+    const hasMobile = Boolean(body.mobile && body.mobile.trim().length > 0);
     const [dup] = await conn.query(
       `SELECT id, student_id FROM students
-       WHERE deleted_at IS NULL AND LOWER(full_name) = LOWER(?) AND (mobile = ? OR guardian_mobile = ?)
+       WHERE deleted_at IS NULL AND LOWER(full_name) = LOWER(?)
+         AND ((? = 1 AND mobile = ?) OR guardian_mobile = ?)
        LIMIT 1`,
-      [body.fullName, body.mobile, body.guardianMobile]
+      [body.fullName, hasMobile ? 1 : 0, body.mobile ?? '', body.guardianMobile]
     );
     if ((dup as Array<{ student_id: string }>).length > 0) {
       await conn.rollback();
@@ -215,7 +217,7 @@ imsStudentsRouter.post('/', validateBody(imsStudentCreateSchema), async (req, re
         [
           portalUsername,
           body.email ?? null,
-          body.mobile,
+          body.mobile ?? null,
           hash,
           body.fullName,
           body.status === 'active' ? 1 : 0,
@@ -244,7 +246,7 @@ imsStudentsRouter.post('/', validateBody(imsStudentCreateSchema), async (req, re
         body.fullName,
         body.dateOfBirth ?? null,
         body.gender ?? null,
-        body.mobile,
+        body.mobile ?? '',
         body.whatsappNumber ?? null,
         body.email ?? null,
         body.address,

@@ -8,6 +8,7 @@ import { PublicLayout } from './components/layout/PublicLayout';
 import { AdminLayout } from './components/layout/AdminLayout';
 import { ImsLayout } from './components/layout/ImsLayout';
 import { LoadingState } from './components/common/StateViews';
+import { NetworkGuard } from './components/common/NetworkGuard';
 
 // Public Pages (route-based code splitting)
 const HomePage = lazy(() => import('./pages/public/HomePage').then((m) => ({ default: m.HomePage })));
@@ -173,6 +174,7 @@ export function App() {
   return (
     <ThemeProvider>
       <LanguageProvider>
+        <NetworkGuard>
         <BrowserRouter>
         <SiteProvider>
           <AuthProvider>
@@ -275,6 +277,7 @@ export function App() {
         </AuthProvider>
       </SiteProvider>
       </BrowserRouter>
+        </NetworkGuard>
       </LanguageProvider>
     </ThemeProvider>
   );

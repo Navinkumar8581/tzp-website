@@ -48,9 +48,24 @@ interface StudentDetailData {
   history: Array<{ id: number; action: string; summary: string; created_at: string }>;
 }
 
+const STANDARD_COMPUTER_COURSES = [
+  'Basic Computer',
+  'DCA',
+  'ADCA',
+  'Tally with GST',
+  'Advanced Excel',
+  'Web Designing',
+  'DTP (Desktop Publishing)',
+  'CCC (Course on Computer Concepts)',
+  'Hindi & English Typing',
+];
+
+const ACADEMIC_CLASSES = Array.from({ length: 12 }, (_, i) => `Class ${i + 1}`);
+const ACADEMIC_BOARDS = ['Bihar Board', 'CBSE'];
+
 export function ImsStudentsPage() {
   const [students, setStudents] = useState<StudentRow[]>([]);
-  const [courses, setCourses] = useState<Array<{ id: number; name: string }>>([]);
+  const [courses, setCourses] = useState<Array<{ id: number; name: string; category?: string }>>([]);
   const [batches, setBatches] = useState<Array<{ id: number; course_id: number; name: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -75,6 +90,10 @@ export function ImsStudentsPage() {
     guardianMobile: '',
     schoolOrBoard: '',
     admissionDate: new Date().toISOString().slice(0, 10),
+    courseTrack: '' as '' | 'computer' | 'academic',
+    academicClass: 'Class 10',
+    academicBoard: 'Bihar Board',
+    computerCourseChoice: '',
     courseId: '',
     batchId: '',
     createPortalAccount: true,
@@ -96,7 +115,7 @@ export function ImsStudentsPage() {
 
       const [sRes, cRes, bRes] = await Promise.all([
         apiRequest<{ students: StudentRow[] }>(`/ims/students?${params.toString()}`),
-        apiRequest<{ courses: Array<{ id: number; name: string }> }>('/ims/courses?active=true'),
+        apiRequest<{ courses: Array<{ id: number; name: string; category?: string }> }>('/ims/courses?active=true'),
         apiRequest<{ batches: Array<{ id: number; course_id: number; name: string }> }>(
           '/ims/batches?status=active'
         ),
@@ -130,6 +149,15 @@ export function ImsStudentsPage() {
     setError('');
     setCreatedNotice('');
     try {
+      const computedSchoolOrBoard =
+        form.courseTrack === 'academic'
+          ? `${form.academicClass} — ${form.academicBoard}`
+          : form.schoolOrBoard;
+      const computedQualification =
+        form.courseTrack === 'computer' && form.computerCourseChoice
+          ? form.computerCourseChoice
+          : undefined;
+
       const res = await apiRequest<{
         studentId: string;
         portalUsername: string | null;
@@ -137,9 +165,21 @@ export function ImsStudentsPage() {
       }>('/ims/students', {
         method: 'POST',
         body: JSON.stringify({
-          ...form,
+          fullName: form.fullName,
+          dateOfBirth: form.dateOfBirth,
+          gender: form.gender,
+          mobile: form.mobile,
+          email: form.email,
+          address: form.address,
+          fatherGuardianName: form.fatherGuardianName,
+          motherName: form.motherName,
+          guardianMobile: form.guardianMobile,
+          schoolOrBoard: computedSchoolOrBoard,
+          previousQualification: computedQualification,
+          admissionDate: form.admissionDate,
           courseId: form.courseId ? Number(form.courseId) : null,
           batchId: form.batchId ? Number(form.batchId) : null,
+          createPortalAccount: form.createPortalAccount,
         }),
       });
       setShowCreate(false);
@@ -195,6 +235,13 @@ export function ImsStudentsPage() {
       setError(err instanceof Error ? err.message : 'Failed to upload document');
     }
   };
+
+  const computerCoursesFromDb = courses.filter(
+    (c) => c.category === 'computer_course' || c.category === 'professional_training'
+  );
+  const academicCoursesFromDb = courses.filter(
+    (c) => c.category === 'academic_coaching' || !c.category
+  );
 
   const filteredBatchesForCreate = form.courseId
     ? batches.filter((b) => b.course_id === Number(form.courseId))
@@ -374,10 +421,10 @@ export function ImsStudentsPage() {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-[#101C3A] mb-1">Student Mobile *</label>
+                  <label className="block text-xs font-bold text-[#101C3A] mb-1">Student Mobile (Optional)</label>
                   <input
-                    required
                     value={form.mobile}
+                    placeholder="Optional"
                     onChange={(e) => setForm({ ...form, mobile: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                   />
@@ -433,37 +480,172 @@ export function ImsStudentsPage() {
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Course Selection: Separate Computer Course & Academic (Class 1-12) */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
                 <div>
-                  <label className="block text-xs font-bold text-[#101C3A] mb-1">Initial Course</label>
-                  <select
-                    value={form.courseId}
-                    onChange={(e) => setForm({ ...form, courseId: e.target.value, batchId: '' })}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  >
-                    <option value="">Select Course (Optional)</option>
-                    {courses.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                  <label className="block text-xs font-bold text-[#101C3A] mb-1.5">
+                    Select Course Category (Optional)
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm({ ...form, courseTrack: 'computer', courseId: '', batchId: '', computerCourseChoice: '' })
+                      }
+                      className={`rounded-lg px-2.5 py-2 text-xs font-bold border transition-colors cursor-pointer ${
+                        form.courseTrack === 'computer'
+                          ? 'bg-[#101C3A] text-[#FFC928] border-[#101C3A]'
+                          : 'bg-white text-[#101C3A] border-slate-300 hover:border-[#F4510B]'
+                      }`}
+                    >
+                      Computer Course
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm({ ...form, courseTrack: 'academic', courseId: '', batchId: '', computerCourseChoice: '' })
+                      }
+                      className={`rounded-lg px-2.5 py-2 text-xs font-bold border transition-colors cursor-pointer ${
+                        form.courseTrack === 'academic'
+                          ? 'bg-[#F4510B] text-white border-[#F4510B]'
+                          : 'bg-white text-[#101C3A] border-slate-300 hover:border-[#F4510B]'
+                      }`}
+                    >
+                      Academic (1–12)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm({ ...form, courseTrack: '', courseId: '', batchId: '', computerCourseChoice: '' })
+                      }
+                      className={`rounded-lg px-2.5 py-2 text-xs font-bold border transition-colors cursor-pointer ${
+                        form.courseTrack === ''
+                          ? 'bg-slate-200 text-[#101C3A] border-slate-400'
+                          : 'bg-white text-slate-600 border-slate-300'
+                      }`}
+                    >
+                      None / Later
+                    </button>
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-[#101C3A] mb-1">Initial Batch</label>
-                  <select
-                    value={form.batchId}
-                    onChange={(e) => setForm({ ...form, batchId: e.target.value })}
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  >
-                    <option value="">Select Batch (Optional)</option>
-                    {filteredBatchesForCreate.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+
+                {form.courseTrack === 'computer' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-[#101C3A] mb-1">
+                        Computer Course (9 Options)
+                      </label>
+                      <select
+                        value={form.computerCourseChoice}
+                        onChange={(e) => {
+                          const label = e.target.value;
+                          const matched = computerCoursesFromDb.find(
+                            (c) => c.name.toLowerCase() === label.toLowerCase()
+                          );
+                          setForm({
+                            ...form,
+                            computerCourseChoice: label,
+                            courseId: matched ? String(matched.id) : '',
+                            batchId: '',
+                          });
+                        }}
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                      >
+                        <option value="">Choose Computer Course</option>
+                        {Array.from(
+                          new Set([
+                            ...computerCoursesFromDb.map((c) => c.name),
+                            ...STANDARD_COMPUTER_COURSES,
+                          ])
+                        )
+                          .slice(0, 9)
+                          .map((name) => (
+                            <option key={name} value={name}>
+                              {name}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#101C3A] mb-1">Initial Batch</label>
+                      <select
+                        value={form.batchId}
+                        onChange={(e) => setForm({ ...form, batchId: e.target.value })}
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                      >
+                        <option value="">Select Batch (Optional)</option>
+                        {filteredBatchesForCreate.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                )}
+
+                {form.courseTrack === 'academic' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-[#101C3A] mb-1">Class (1 to 12)</label>
+                      <select
+                        value={form.academicClass}
+                        onChange={(e) => setForm({ ...form, academicClass: e.target.value })}
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                      >
+                        {ACADEMIC_CLASSES.map((cls) => (
+                          <option key={cls} value={cls}>
+                            {cls}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#101C3A] mb-1">Board</label>
+                      <select
+                        value={form.academicBoard}
+                        onChange={(e) => setForm({ ...form, academicBoard: e.target.value })}
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                      >
+                        {ACADEMIC_BOARDS.map((bd) => (
+                          <option key={bd} value={bd}>
+                            {bd}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#101C3A] mb-1">Academic Course (Batch Link)</label>
+                      <select
+                        value={form.courseId}
+                        onChange={(e) => setForm({ ...form, courseId: e.target.value, batchId: '' })}
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                      >
+                        <option value="">Select Course (Optional)</option>
+                        {academicCoursesFromDb.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#101C3A] mb-1">Initial Batch</label>
+                      <select
+                        value={form.batchId}
+                        onChange={(e) => setForm({ ...form, batchId: e.target.value })}
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                      >
+                        <option value="">Select Batch (Optional)</option>
+                        {filteredBatchesForCreate.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                )}
               </div>
               <label className="flex items-center gap-2 text-xs font-bold text-[#101C3A]">
                 <input

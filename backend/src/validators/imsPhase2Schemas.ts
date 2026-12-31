@@ -103,7 +103,7 @@ export const imsStudentCreateSchema = z.object({
   fullName: z.string().trim().min(2, 'Student full name is required').max(160),
   dateOfBirth: optionalDate,
   gender: z.enum(['Male', 'Female', 'Other', 'Prefer not to say']).optional().nullable(),
-  mobile: requiredPhone,
+  mobile: optionalPhone,
   whatsappNumber: optionalPhone,
   email: optionalEmail,
   address: z.string().trim().min(3, 'Address is required').max(1000),
