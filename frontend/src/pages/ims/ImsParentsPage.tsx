@@ -1,6 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { KeyRound, Link2, Plus, Search, Unlink, UserCheck, UserX, Users, X } from 'lucide-react';
-import { apiRequest } from '../../services/apiClient';
+import { apiRequest, formatApiError } from '../../services/apiClient';
 import { ErrorBanner, LoadingState } from '../../components/common/StateViews';
 import { usePageMeta } from '../../hooks/usePageMeta';
 
@@ -56,6 +56,7 @@ export function ImsParentsPage() {
   // Create Parent Modal
   const [showCreate, setShowCreate] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [createError, setCreateError] = useState('');
   const [form, setForm] = useState({
     fullName: '',
     relationType: 'Father' as 'Father' | 'Mother' | 'Guardian',
@@ -63,6 +64,7 @@ export function ImsParentsPage() {
     email: '',
     occupation: '',
     address: '',
+    password: '',
     studentIds: [] as number[],
   });
 
@@ -107,6 +109,7 @@ export function ImsParentsPage() {
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setCreateError('');
     setError('');
     setCredentialsNotice('');
     try {
@@ -120,7 +123,7 @@ export function ImsParentsPage() {
       });
       setShowCreate(false);
       setCredentialsNotice(
-        `Parent ${res.data.parentCode} created! Username: ${res.data.username} | One-Time Temporary Password: ${res.data.temporaryPassword}`
+        `Parent ${res.data.parentCode} created! Username: ${res.data.username} | Password: ${res.data.temporaryPassword}`
       );
       setForm({
         fullName: '',
@@ -129,11 +132,12 @@ export function ImsParentsPage() {
         email: '',
         occupation: '',
         address: '',
+        password: '',
         studentIds: [],
       });
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create parent');
+      setCreateError(formatApiError(err, 'Failed to create parent'));
     } finally {
       setSaving(false);
     }
@@ -331,6 +335,7 @@ export function ImsParentsPage() {
               </button>
             </div>
             <form onSubmit={handleCreate} className="space-y-3">
+              {createError && <ErrorBanner message={createError} />}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-[#101C3A] mb-1">Parent Name *</label>
@@ -360,7 +365,10 @@ export function ImsParentsPage() {
                 <div>
                   <label className="block text-xs font-bold text-[#101C3A] mb-1">Mobile *</label>
                   <input
+                    type="tel"
                     required
+                    pattern="[0-9+\-\s]{7,20}"
+                    title="Enter a valid 7 to 20 digit mobile number"
                     value={form.mobile}
                     onChange={(e) => setForm({ ...form, mobile: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
@@ -375,6 +383,18 @@ export function ImsParentsPage() {
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                   />
                 </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#101C3A] mb-1">
+                  Password (Optional — leave blank to auto-generate)
+                </label>
+                <input
+                  type="password"
+                  value={form.password}
+                  placeholder="Min 8 chars, letters + numbers"
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
               </div>
               <div>
                 <label className="block text-xs font-bold text-[#101C3A] mb-1">

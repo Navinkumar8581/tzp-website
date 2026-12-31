@@ -1,6 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Camera, KeyRound, Plus, Search, UserCheck, UserX, X } from 'lucide-react';
-import { apiRequest } from '../../services/apiClient';
+import { apiRequest, formatApiError } from '../../services/apiClient';
 import { ErrorBanner, LoadingState } from '../../components/common/StateViews';
 import { usePageMeta } from '../../hooks/usePageMeta';
 
@@ -31,6 +31,7 @@ export function ImsTeachersPage() {
 
   const [showCreate, setShowCreate] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [createError, setCreateError] = useState('');
   const [form, setForm] = useState({
     fullName: '',
     phone: '',
@@ -73,6 +74,7 @@ export function ImsTeachersPage() {
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setCreateError('');
     setError('');
     try {
       await apiRequest('/ims/teachers', {
@@ -92,7 +94,7 @@ export function ImsTeachersPage() {
       });
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create teacher');
+      setCreateError(formatApiError(err, 'Failed to create teacher'));
     } finally {
       setSaving(false);
     }
@@ -288,6 +290,7 @@ export function ImsTeachersPage() {
               </button>
             </div>
             <form onSubmit={handleCreate} className="space-y-3">
+              {createError && <ErrorBanner message={createError} />}
               <div>
                 <label className="block text-xs font-bold text-[#101C3A] mb-1">Full Name *</label>
                 <input

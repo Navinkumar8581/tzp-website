@@ -1,6 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { ArrowRightLeft, Plus, UserPlus, Users, X } from 'lucide-react';
-import { apiRequest } from '../../services/apiClient';
+import { ArrowRightLeft, Pencil, Plus, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { apiRequest, formatApiError } from '../../services/apiClient';
 import { ErrorBanner, LoadingState } from '../../components/common/StateViews';
 import { usePageMeta } from '../../hooks/usePageMeta';
 
@@ -23,6 +23,7 @@ interface BatchRow {
 interface CourseOption {
   id: number;
   name: string;
+  category?: string;
 }
 
 interface TeacherOption {
@@ -56,6 +57,10 @@ export function ImsBatchesPage() {
 
   // Create/Edit Batch
   const [showCreate, setShowCreate] = useState(false);
+  const [editingBatch, setEditingBatch] = useState<BatchRow | null>(null);
+  const [courseCategoryFilter, setCourseCategoryFilter] = useState<'all' | 'computer' | 'academic'>('all');
+  const [boardFilter, setBoardFilter] = useState<'all' | 'CBSE' | 'Bihar Board'>('all');
+  const [modalError, setModalError] = useState('');
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     courseId: '',
@@ -125,28 +130,85 @@ export function ImsBatchesPage() {
     }
   };
 
+  const openCreateModal = () => {
+    setEditingBatch(null);
+    setModalError('');
+    setCourseCategoryFilter('all');
+    setBoardFilter('all');
+    setForm({
+      courseId: '',
+      name: '',
+      timingLabel: '',
+      daysOfWeek: 'Mon-Sat',
+      startDate: new Date().toISOString().slice(0, 10),
+      endDate: '',
+      capacity: '40',
+      status: 'active',
+    });
+    setShowCreate(true);
+  };
+
+  const openEditModal = (b: BatchRow) => {
+    setEditingBatch(b);
+    setModalError('');
+    setCourseCategoryFilter('all');
+    setBoardFilter('all');
+    setForm({
+      courseId: String(b.course_id),
+      name: b.name,
+      timingLabel: b.timing_label,
+      daysOfWeek: b.days_of_week,
+      startDate: String(b.start_date).slice(0, 10),
+      endDate: b.end_date ? String(b.end_date).slice(0, 10) : '',
+      capacity: String(b.capacity),
+      status: b.status,
+    });
+    setShowCreate(true);
+  };
+
+  const handleDeleteBatch = async (b: BatchRow) => {
+    if (!window.confirm(`Delete batch "${b.name}" (${b.batch_code})?`)) return;
+    setError('');
+    try {
+      await apiRequest(`/ims/batches/${b.id}`, { method: 'DELETE' });
+      await loadData();
+    } catch (err) {
+      setError(formatApiError(err, 'Failed to delete batch'));
+    }
+  };
+
   const handleCreateBatch = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setModalError('');
     setError('');
     try {
-      await apiRequest('/ims/batches', {
-        method: 'POST',
-        body: JSON.stringify({
-          courseId: Number(form.courseId),
-          name: form.name.trim(),
-          timingLabel: form.timingLabel.trim(),
-          daysOfWeek: form.daysOfWeek.trim(),
-          startDate: form.startDate,
-          endDate: form.endDate || null,
-          capacity: Number(form.capacity) || 40,
-          status: form.status,
-        }),
-      });
+      const payload = {
+        courseId: Number(form.courseId),
+        name: form.name.trim(),
+        timingLabel: form.timingLabel.trim(),
+        daysOfWeek: form.daysOfWeek.trim(),
+        startDate: form.startDate,
+        endDate: form.endDate || null,
+        capacity: Number(form.capacity) || 40,
+        status: form.status,
+      };
+      if (editingBatch) {
+        await apiRequest(`/ims/batches/${editingBatch.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+      } else {
+        await apiRequest('/ims/batches', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+      }
       setShowCreate(false);
+      setEditingBatch(null);
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create batch');
+      setModalError(formatApiError(err, editingBatch ? 'Failed to update batch' : 'Failed to create batch'));
     } finally {
       setSaving(false);
     }
@@ -214,7 +276,7 @@ export function ImsBatchesPage() {
         </div>
         <button
           type="button"
-          onClick={() => setShowCreate(true)}
+          onClick={openCreateModal}
           className="inline-flex items-center gap-1.5 rounded-xl bg-[#F47721] hover:bg-[#D94506] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm cursor-pointer"
         >
           <Plus className="h-4 w-4" />
@@ -250,18 +312,36 @@ export function ImsBatchesPage() {
                 </p>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
+              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-[#101C3A]">
                   {b.enrolled_count} / {b.capacity} Students
                 </span>
-                <button
-                  type="button"
-                  onClick={() => void openBatchDetails(b)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#101C3A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#172850] cursor-pointer"
-                >
-                  <Users className="h-3.5 w-3.5 text-[#FFC928]" />
-                  Manage
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(b)}
+                    title="Edit Batch"
+                    className="rounded-lg border border-slate-200 p-1.5 text-[#101C3A] hover:border-[#F4510B] hover:text-[#F4510B] cursor-pointer"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteBatch(b)}
+                    title="Delete Batch"
+                    className="rounded-lg border border-slate-200 p-1.5 text-red-600 hover:bg-red-50 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void openBatchDetails(b)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#101C3A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#172850] cursor-pointer"
+                  >
+                    <Users className="h-3.5 w-3.5 text-[#FFC928]" />
+                    Manage
+                  </button>
+                </div>
               </div>
             </div>
           ))}
@@ -273,12 +353,74 @@ export function ImsBatchesPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-extrabold text-[#101C3A]">Create Batch</h2>
+              <h2 className="text-lg font-extrabold text-[#101C3A]">
+                {editingBatch ? `Edit Batch (${editingBatch.batch_code})` : 'Create Batch'}
+              </h2>
               <button type="button" onClick={() => setShowCreate(false)}>
                 <X className="h-5 w-5 text-slate-400" />
               </button>
             </div>
             <form onSubmit={handleCreateBatch} className="space-y-3">
+              {modalError && <ErrorBanner message={modalError} />}
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCourseCategoryFilter('computer');
+                    setBoardFilter('all');
+                  }}
+                  className={`rounded-lg px-2 py-1.5 text-xs font-bold border cursor-pointer ${
+                    courseCategoryFilter === 'computer'
+                      ? 'bg-[#101C3A] text-[#FFC928] border-[#101C3A]'
+                      : 'bg-white text-[#101C3A] border-slate-300'
+                  }`}
+                >
+                  Computer Courses
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCourseCategoryFilter('academic')}
+                  className={`rounded-lg px-2 py-1.5 text-xs font-bold border cursor-pointer ${
+                    courseCategoryFilter === 'academic'
+                      ? 'bg-[#F4510B] text-white border-[#F4510B]'
+                      : 'bg-white text-[#101C3A] border-slate-300'
+                  }`}
+                >
+                  Coaching Classes
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCourseCategoryFilter('all');
+                    setBoardFilter('all');
+                  }}
+                  className={`rounded-lg px-2 py-1.5 text-xs font-bold border cursor-pointer ${
+                    courseCategoryFilter === 'all'
+                      ? 'bg-slate-200 text-[#101C3A] border-slate-400'
+                      : 'bg-white text-slate-600 border-slate-300'
+                  }`}
+                >
+                  All Courses
+                </button>
+              </div>
+              {courseCategoryFilter === 'academic' && (
+                <div className="flex gap-2">
+                  {(['all', 'CBSE', 'Bihar Board'] as const).map((bd) => (
+                    <button
+                      key={bd}
+                      type="button"
+                      onClick={() => setBoardFilter(bd)}
+                      className={`rounded-lg px-3 py-1 text-[11px] font-bold border cursor-pointer ${
+                        boardFilter === bd
+                          ? 'bg-[#FFC928] text-[#101C3A] border-[#FFC928]'
+                          : 'bg-white text-slate-600 border-slate-300'
+                      }`}
+                    >
+                      {bd === 'all' ? 'All Boards' : bd}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div>
                 <label className="block text-xs font-bold text-[#101C3A] mb-1">Course *</label>
                 <select
@@ -288,11 +430,25 @@ export function ImsBatchesPage() {
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 >
                   <option value="">Select Course</option>
-                  {courses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
+                  {courses
+                    .filter((c) => {
+                      if (courseCategoryFilter === 'computer') {
+                        return c.category === 'computer_course' || c.category === 'professional_training';
+                      }
+                      if (courseCategoryFilter === 'academic') {
+                        if (c.category !== 'academic_coaching') return false;
+                        if (boardFilter !== 'all') {
+                          return c.name.toLowerCase().includes(boardFilter.toLowerCase());
+                        }
+                        return true;
+                      }
+                      return true;
+                    })
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
                 </select>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

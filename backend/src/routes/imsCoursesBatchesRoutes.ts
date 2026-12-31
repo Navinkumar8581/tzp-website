@@ -373,6 +373,47 @@ imsCoursesBatchesRouter.patch(
   }
 );
 
+imsCoursesBatchesRouter.delete('/batches/:id', requireRole('ADMIN'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const [rows] = await pool.query(`SELECT id, name FROM batches WHERE id = ? AND deleted_at IS NULL LIMIT 1`, [id]);
+    const batch = (rows as Array<{ id: number; name: string }>)[0];
+    if (!batch) {
+      sendError(res, 404, 'Batch not found.', 'NOT_FOUND');
+      return;
+    }
+
+    const [[activeEnrol]] = (await pool.query(
+      `SELECT COUNT(*) AS cnt FROM enrolments WHERE batch_id = ? AND status = 'active'`,
+      [id]
+    )) as [Array<{ cnt: number }>, unknown];
+    if (Number(activeEnrol.cnt) > 0) {
+      sendError(
+        res,
+        409,
+        `Cannot delete "${batch.name}" while ${activeEnrol.cnt} active student(s) are enrolled. Transfer or drop them first.`,
+        'BATCH_HAS_ACTIVE_STUDENTS'
+      );
+      return;
+    }
+
+    await pool.query(`UPDATE batches SET deleted_at = NOW(), status = 'inactive' WHERE id = ?`, [id]);
+    await logAudit({
+      actorUserId: req.user!.id,
+      actorRole: req.user!.role,
+      actorEmail: req.user!.email ?? req.user!.username,
+      action: 'delete_batch',
+      entityType: 'batch',
+      entityId: id,
+      oldValues: { name: batch.name },
+      ipAddress: req.ip,
+    });
+    sendSuccess(res, { message: 'Batch deleted successfully.' });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Assign teacher to batch
 imsCoursesBatchesRouter.post(
   '/batches/:id/teachers',

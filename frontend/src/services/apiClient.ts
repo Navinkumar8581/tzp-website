@@ -94,3 +94,15 @@ export async function apiRequest<T>(
 export function getApiBaseUrl(): string {
   return API_BASE;
 }
+
+export function formatApiError(err: unknown, fallback = 'An unexpected error occurred.'): string {
+  if (err instanceof ApiError && err.details) {
+    const parts = Object.entries(err.details)
+      .map(([field, msgs]) => `${field}: ${(msgs ?? []).join(', ')}`)
+      .filter(Boolean);
+    if (parts.length > 0) {
+      return parts.join(' | ');
+    }
+  }
+  return err instanceof Error ? err.message : fallback;
+}

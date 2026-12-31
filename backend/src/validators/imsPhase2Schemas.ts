@@ -147,6 +147,14 @@ export const imsParentCreateSchema = z.object({
   email: optionalEmail,
   occupation: z.string().trim().max(140).optional().nullable(),
   address: z.string().trim().max(1000).optional().nullable(),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters long')
+    .regex(/[A-Za-z]/, 'Password must contain at least one letter')
+    .regex(/[0-9]/, 'Password must contain at least one number')
+    .optional()
+    .or(z.literal(''))
+    .transform((v) => (v === '' ? undefined : v)),
   studentIds: z.array(z.coerce.number().int().positive()).default([]),
 });
 

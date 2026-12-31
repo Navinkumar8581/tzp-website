@@ -115,6 +115,7 @@ imsParentsRouter.post('/', validateBody(imsParentCreateSchema), async (req, res,
       email: string | null;
       occupation?: string | null;
       address?: string | null;
+      password?: string;
       studentIds: number[];
     };
 
@@ -137,13 +138,14 @@ imsParentsRouter.post('/', validateBody(imsParentCreateSchema), async (req, res,
 
     const slug = body.fullName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) || 'parent';
     const username = `par.${slug}.${crypto.randomBytes(2).toString('hex')}`;
-    const temporaryPassword = generateSecureTempPassword();
+    const hasCustomPassword = Boolean(body.password && body.password.length >= 8);
+    const temporaryPassword = hasCustomPassword ? body.password! : generateSecureTempPassword();
     const passwordHash = await bcrypt.hash(temporaryPassword, 12);
 
     const [userRes] = await conn.query(
       `INSERT INTO users (username, email, phone, password_hash, full_name, role, is_active, must_change_password, created_by)
-       VALUES (?, ?, ?, ?, ?, 'PARENT', 1, 1, ?)`,
-      [username, body.email, body.mobile, passwordHash, body.fullName, req.user!.id]
+       VALUES (?, ?, ?, ?, ?, 'PARENT', 1, ?, ?)`,
+      [username, body.email, body.mobile, passwordHash, body.fullName, hasCustomPassword ? 0 : 1, req.user!.id]
     );
     const userId = (userRes as { insertId: number }).insertId;
 

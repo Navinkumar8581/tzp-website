@@ -1,6 +1,6 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { Camera, Eye, FileUp, Plus, Search, X } from 'lucide-react';
-import { apiRequest } from '../../services/apiClient';
+import { apiRequest, formatApiError } from '../../services/apiClient';
 import { ErrorBanner, LoadingState } from '../../components/common/StateViews';
 import { usePageMeta } from '../../hooks/usePageMeta';
 
@@ -77,6 +77,7 @@ export function ImsStudentsPage() {
 
   const [showCreate, setShowCreate] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [createError, setCreateError] = useState('');
   const [createdNotice, setCreatedNotice] = useState('');
   const [form, setForm] = useState({
     fullName: '',
@@ -146,6 +147,7 @@ export function ImsStudentsPage() {
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setCreateError('');
     setError('');
     setCreatedNotice('');
     try {
@@ -192,7 +194,7 @@ export function ImsStudentsPage() {
       );
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create student');
+      setCreateError(formatApiError(err, 'Failed to create student'));
     } finally {
       setSaving(false);
     }
@@ -398,6 +400,7 @@ export function ImsStudentsPage() {
               </button>
             </div>
             <form onSubmit={handleCreate} className="space-y-3">
+              {createError && <ErrorBanner message={createError} />}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-[#101C3A] mb-1">Full Name *</label>
@@ -423,8 +426,11 @@ export function ImsStudentsPage() {
                 <div>
                   <label className="block text-xs font-bold text-[#101C3A] mb-1">Student Mobile (Optional)</label>
                   <input
+                    type="tel"
+                    pattern="[0-9+\-\s]{7,20}"
+                    title="Enter 7 to 20 digits only"
                     value={form.mobile}
-                    placeholder="Optional"
+                    placeholder="Optional (digits only)"
                     onChange={(e) => setForm({ ...form, mobile: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                   />
@@ -464,7 +470,11 @@ export function ImsStudentsPage() {
                 <div>
                   <label className="block text-xs font-bold text-[#101C3A] mb-1">Guardian Mobile *</label>
                   <input
+                    type="tel"
                     required
+                    pattern="[0-9+\-\s]{7,20}"
+                    title="Enter a valid 7 to 20 digit mobile number"
+                    placeholder="10-digit mobile number"
                     value={form.guardianMobile}
                     onChange={(e) => setForm({ ...form, guardianMobile: e.target.value })}
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
