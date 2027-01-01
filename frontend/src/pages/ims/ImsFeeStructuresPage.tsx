@@ -39,7 +39,7 @@ export function ImsFeeStructuresPage() {
     monthlyFee: '0',
     totalCourseFee: '6000',
     installmentCount: '3',
-    lateFeePerDay: '10',
+    lateFeePerDay: '0',
     graceDays: '5',
   });
 
@@ -78,7 +78,7 @@ export function ImsFeeStructuresPage() {
       monthlyFee: '0',
       totalCourseFee: '6000',
       installmentCount: '3',
-      lateFeePerDay: '10',
+      lateFeePerDay: '0',
       graceDays: '5',
     });
     setModalOpen(true);
@@ -315,8 +315,32 @@ export function ImsFeeStructuresPage() {
                   />
                 </div>
               </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#101C3A] mb-1">Late Fine / Day (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={form.lateFeePerDay}
+                    onChange={(e) => setForm({ ...form, lateFeePerDay: e.target.value })}
+                    placeholder="0"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#101C3A] mb-1">Grace Days</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={form.graceDays}
+                    onChange={(e) => setForm({ ...form, graceDays: e.target.value })}
+                    placeholder="5"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
               <p className="text-[11px] text-slate-500">
-                Tip for Monthly Fees: Enter <strong>Monthly Fee</strong> (e.g. ₹500) and <strong>Installments</strong> (e.g. 12 months) — Total Course Fee auto-calculates (₹6,000) into 12 monthly installments.
+                Tip for Monthly Fees: Enter <strong>Monthly Fee</strong> (e.g. ₹500) and <strong>Installments</strong> (e.g. 12 months) — Total Course Fee auto-calculates (₹6,000) into 12 monthly installments. Set Late Fine to <code>0</code> if you don't charge a daily fine.
               </p>
               <div className="flex justify-end gap-2 pt-2">
                 <button
