@@ -86,5 +86,5 @@ export const refundCreateSchema = z.object({
 
 export const feeAccountGrossUpdateSchema = z.object({
   grossFee: z.coerce.number().min(0, 'Gross fee cannot be negative'),
-  reason: z.string().trim().min(2, 'Reason is required').max(255),
+  reason: z.string().trim().max(255).optional().default('Gross fee updated by Admin'),
 });

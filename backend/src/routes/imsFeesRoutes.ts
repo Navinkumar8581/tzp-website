@@ -456,7 +456,9 @@ imsFeesRouter.patch(
     const conn = await pool.getConnection();
     try {
       const accountId = Number(req.params.id);
-      const { grossFee, reason } = req.body as { grossFee: number; reason: string };
+      const body = req.body as { grossFee: number; reason?: string };
+      const grossFee = body.grossFee;
+      const reason = body.reason?.trim() || 'Gross fee updated by Admin';
 
       await conn.beginTransaction();
 

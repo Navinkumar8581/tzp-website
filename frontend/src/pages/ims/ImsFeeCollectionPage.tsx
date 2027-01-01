@@ -281,7 +281,7 @@ export function ImsFeeCollectionPage() {
         method: 'PATCH',
         body: JSON.stringify({
           grossFee: Number(grossEdit.grossFee),
-          reason: grossEdit.reason.trim(),
+          reason: grossEdit.reason.trim() || 'Gross fee updated by Admin',
         }),
       });
       setGrossEdit((prev) => ({ ...prev, reason: '' }));
@@ -566,6 +566,7 @@ export function ImsFeeCollectionPage() {
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 space-y-6 text-xs">
+              {error && <ErrorBanner message={error} />}
               {/* Edit Gross Fee (Fix Wrong Custom Amount) */}
               <form
                 onSubmit={handleUpdateGrossFee}
@@ -592,10 +593,9 @@ export function ImsFeeCollectionPage() {
                     className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
                   />
                   <input
-                    required
                     value={grossEdit.reason}
                     onChange={(e) => setGrossEdit({ ...grossEdit, reason: e.target.value })}
-                    placeholder="Reason (e.g. Entered monthly instead of yearly) *"
+                    placeholder="Reason (Optional)"
                     className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
                   />
                   <button
