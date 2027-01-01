@@ -1,9 +1,10 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Eye, EyeOff, Lock, ShieldCheck, UserCheck } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, KeyRound, Lock, ShieldCheck, UserCheck, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { apiRequest } from '../../services/apiClient';
 import { TzpLogo } from '../../components/common/TzpLogo';
-import { ErrorBanner } from '../../components/common/StateViews';
+import { ErrorBanner, SuccessBanner } from '../../components/common/StateViews';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import type { ImsRole } from '../../types';
 
@@ -28,6 +29,11 @@ export function ImsLoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotForm, setForgotForm] = useState({ identifier: '', phone: '', newPassword: '' });
+  const [forgotMsg, setForgotMsg] = useState('');
+  const [forgotErr, setForgotErr] = useState('');
+  const [forgotBusy, setForgotBusy] = useState(false);
 
   usePageMeta('TZP IMS Portal Login');
 
@@ -149,7 +155,92 @@ export function ImsLoginPage() {
             >
               {submitting ? 'Signing in...' : 'Sign In to TZP IMS'}
             </button>
+
+            <div className="text-center pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotOpen(true);
+                  setForgotErr('');
+                  setForgotMsg('');
+                }}
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#F4510B] hover:underline cursor-pointer"
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                Forgot Password? (Teacher / Parent / Student)
+              </button>
+            </div>
           </form>
+
+          {forgotOpen && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+              <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-extrabold text-[#101C3A]">Reset Password</h2>
+                  <button type="button" onClick={() => setForgotOpen(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+                <p className="text-xs text-slate-600">
+                  Enter your Username/Email and registered Mobile Number to set a new password.
+                </p>
+                {forgotErr && <ErrorBanner message={forgotErr} />}
+                {forgotMsg && <SuccessBanner message={forgotMsg} />}
+                <form
+                  onSubmit={async (ev) => {
+                    ev.preventDefault();
+                    setForgotErr('');
+                    setForgotMsg('');
+                    setForgotBusy(true);
+                    try {
+                      const res = await apiRequest<{ message: string }>('/ims/auth/forgot-password', {
+                        method: 'POST',
+                        body: JSON.stringify(forgotForm),
+                      });
+                      setForgotMsg(res.data.message);
+                      setForgotForm({ identifier: '', phone: '', newPassword: '' });
+                    } catch (err) {
+                      setForgotErr(err instanceof Error ? err.message : 'Password reset failed');
+                    } finally {
+                      setForgotBusy(false);
+                    }
+                  }}
+                  className="space-y-3"
+                >
+                  <input
+                    required
+                    value={forgotForm.identifier}
+                    onChange={(e) => setForgotForm({ ...forgotForm, identifier: e.target.value })}
+                    placeholder="Username or Email *"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                  <input
+                    required
+                    value={forgotForm.phone}
+                    onChange={(e) => setForgotForm({ ...forgotForm, phone: e.target.value })}
+                    placeholder="Registered Mobile Number *"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={forgotForm.newPassword}
+                    onChange={(e) => setForgotForm({ ...forgotForm, newPassword: e.target.value })}
+                    placeholder="New Password (8+ chars, letters + numbers) *"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                  <button
+                    type="submit"
+                    disabled={forgotBusy}
+                    className="w-full rounded-xl bg-[#101C3A] px-4 py-2.5 text-xs font-extrabold text-[#FFC928] cursor-pointer"
+                  >
+                    {forgotBusy ? 'Resetting...' : 'Reset Password'}
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
 
           <div className="mt-6 pt-5 border-t border-slate-100 text-center text-xs text-slate-500">
             <p>

@@ -23,6 +23,10 @@ export function AdminContentPage() {
 
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [newAnnTitle, setNewAnnTitle] = useState('');
+  const [newAnnMessage, setNewAnnMessage] = useState('');
+  const [newAnnAudience, setNewAnnAudience] = useState<'ALL' | 'PUBLIC' | 'PARENT' | 'STUDENT' | 'TEACHER'>('ALL');
+  const [newAnnStartsAt, setNewAnnStartsAt] = useState('');
+  const [newAnnEndsAt, setNewAnnEndsAt] = useState('');
 
   const [ytVideos, setYtVideos] = useState<YouTubeVideoItem[]>([]);
   const [ytTitle, setYtTitle] = useState('');
@@ -113,9 +117,20 @@ export function AdminContentPage() {
     try {
       await apiRequest('/admin/announcements', {
         method: 'POST',
-        body: JSON.stringify({ title: newAnnTitle.trim(), is_published: true, display_order: 0 }),
+        body: JSON.stringify({
+          title: newAnnTitle.trim(),
+          message: newAnnMessage.trim() || null,
+          target_audience: newAnnAudience,
+          starts_at: newAnnStartsAt || null,
+          ends_at: newAnnEndsAt || null,
+          is_published: true,
+          display_order: 0,
+        }),
       });
       setNewAnnTitle('');
+      setNewAnnMessage('');
+      setNewAnnStartsAt('');
+      setNewAnnEndsAt('');
       await load();
       await refreshSiteData();
     } catch (err) {
@@ -345,22 +360,92 @@ export function AdminContentPage() {
 
       {/* Announcements */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
-        <h2 className="font-extrabold text-[#171717]">Top Notice Strip / Announcements</h2>
-        <div className="flex gap-2">
-          <input value={newAnnTitle} onChange={(e) => setNewAnnTitle(e.target.value)} placeholder="उदाहरण: नए बैच की पूछताछ शुरू है..." className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-          <button type="button" onClick={() => void handleAddAnnouncement()} className="rounded-xl bg-[#F4510B] px-4 py-2 text-sm font-bold text-white">
-            Add
-          </button>
+        <h2 className="font-extrabold text-[#171717]">Top Notice Strip / Announcements &amp; Parent Notifications</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input
+            value={newAnnTitle}
+            onChange={(e) => setNewAnnTitle(e.target.value)}
+            placeholder="Notice Title (e.g. नए बैच की पूछताछ शुरू है...)"
+            className="rounded-xl border border-slate-300 px-3 py-2 text-sm"
+          />
+          <select
+            value={newAnnAudience}
+            onChange={(e) => setNewAnnAudience(e.target.value as typeof newAnnAudience)}
+            className="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold"
+          >
+            <option value="ALL">All (Website + Parents + Students + Teachers)</option>
+            <option value="PARENT">Parents Notification Only</option>
+            <option value="STUDENT">Students Only</option>
+            <option value="TEACHER">Teachers Only</option>
+            <option value="PUBLIC">Public Website Only</option>
+          </select>
+          <input
+            value={newAnnMessage}
+            onChange={(e) => setNewAnnMessage(e.target.value)}
+            placeholder="Detailed Message / Notice (Optional)"
+            className="sm:col-span-2 rounded-xl border border-slate-300 px-3 py-2 text-sm"
+          />
+          <div>
+            <label className="block text-[11px] font-bold text-slate-500 mb-1">Start Date &amp; Time (Optional)</label>
+            <input
+              type="datetime-local"
+              value={newAnnStartsAt}
+              onChange={(e) => setNewAnnStartsAt(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-slate-500 mb-1">End Date &amp; Time (Optional)</label>
+            <input
+              type="datetime-local"
+              value={newAnnEndsAt}
+              onChange={(e) => setNewAnnEndsAt(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+            />
+          </div>
         </div>
+        <button type="button" onClick={() => void handleAddAnnouncement()} className="rounded-xl bg-[#F4510B] px-5 py-2 text-sm font-bold text-white cursor-pointer">
+          Publish Notice / Announcement
+        </button>
         <ul className="space-y-2">
-          {announcements.map((a) => (
-            <li key={a.id} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-4 py-2.5 text-sm">
-              <span>{a.title}</span>
-              <button type="button" onClick={() => void handleDeleteAnnouncement(a.id)} className="text-red-600 hover:bg-red-50 p-1 rounded">
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </li>
-          ))}
+          {announcements.map((a) => {
+            const ann = a as AnnouncementItem & { target_audience?: string; starts_at?: string | null; ends_at?: string | null };
+            return (
+              <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-4 py-2.5 text-sm">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-bold text-[#101C3A]">{a.title}</span>
+                    {ann.target_audience && (
+                      <span className="rounded-full bg-[#101C3A] px-2 py-0.5 text-[10px] font-bold text-[#FFC928]">
+                        {ann.target_audience}
+                      </span>
+                    )}
+                  </div>
+                  {a.message && <p className="text-xs text-slate-600 mt-0.5">{a.message}</p>}
+                  {(ann.starts_at || ann.ends_at) && (
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      Schedule: {ann.starts_at ? String(ann.starts_at).slice(0, 16) : 'Now'} → {ann.ends_at ? String(ann.ends_at).slice(0, 16) : 'No expiry'}
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const msg = `*Tech Zen पाठशाला (TZP) — Notice*\n*${a.title}*${a.message ? `\n${a.message}` : ''}`;
+                      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+                    }}
+                    className="rounded-lg bg-[#16A36A] px-2.5 py-1 text-xs font-bold text-white cursor-pointer"
+                  >
+                    WhatsApp
+                  </button>
+                  <button type="button" onClick={() => void handleDeleteAnnouncement(a.id)} className="text-red-600 hover:bg-red-50 p-1 rounded cursor-pointer">
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       </div>
     </div>

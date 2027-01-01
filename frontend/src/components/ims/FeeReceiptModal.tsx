@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Grid2x2, Printer, X } from 'lucide-react';
+import { Grid2x2, MessageCircle, Printer, X } from 'lucide-react';
 import { TzpLogo } from '../common/TzpLogo';
+import { useSite } from '../../context/SiteContext';
 
 export interface ReceiptViewData {
   receipt_number: string;
@@ -31,10 +32,34 @@ export function FeeReceiptModal({
     address?: string;
     phone_number?: string;
     email?: string;
+    authorized_signature_name?: string | null;
+    authorized_signature_url?: string | null;
   } | null;
   onClose: () => void;
 }) {
   const [fourUp, setFourUp] = useState(false);
+  const { contact } = useSite();
+  const sigName =
+    institute?.authorized_signature_name ||
+    (contact as unknown as { authorized_signature_name?: string })?.authorized_signature_name ||
+    'Authorized Signature';
+  const sigUrl =
+    institute?.authorized_signature_url ||
+    (contact as unknown as { authorized_signature_url?: string })?.authorized_signature_url ||
+    null;
+
+  const shareReceiptOnWhatsApp = () => {
+    const text = [
+      `*Tech Zen पाठशाला (TZP) — Fee Receipt*`,
+      `Receipt No: *${receipt.receipt_number}* (${receipt.status})`,
+      `Student: *${receipt.student_name}* (${receipt.student_code})`,
+      `Course: ${receipt.course_name} (${receipt.batch_name})`,
+      `Amount Paid: *₹${Number(receipt.amount_received).toLocaleString('en-IN')}* (${receipt.payment_method})`,
+      `Date: ${String(receipt.payment_date).slice(0, 10)}`,
+      `Remaining Balance: *₹${Number(receipt.remaining_balance).toLocaleString('en-IN')}*`,
+    ].join('\n');
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  };
 
   const renderReceiptSlip = (compact: boolean, keyIdx?: number) => (
     <div
@@ -132,9 +157,12 @@ export function FeeReceiptModal({
         </table>
       </div>
 
-      <div className="flex items-center justify-between pt-1 text-[9px] text-slate-500">
+      <div className="flex items-end justify-between pt-1 text-[9px] text-slate-500">
         <span>Issued by: {receipt.issued_by_name || 'TZP Office'}</span>
-        <span className="font-bold text-[#101C3A]">Authorized Signature</span>
+        <div className="text-right">
+          {sigUrl && <img src={sigUrl} alt={sigName} className="h-7 object-contain ml-auto mb-0.5" />}
+          <span className="font-bold text-[#101C3A] border-t border-slate-300 pt-0.5 inline-block">{sigName}</span>
+        </div>
       </div>
     </div>
   );
@@ -160,6 +188,14 @@ export function FeeReceiptModal({
             >
               <Grid2x2 className="h-3.5 w-3.5" />
               {fourUp ? '4-per-Page (Active)' : '4-per-Page Layout'}
+            </button>
+            <button
+              type="button"
+              onClick={shareReceiptOnWhatsApp}
+              className="inline-flex items-center gap-1 rounded-lg bg-[#16A36A] px-3 py-1.5 text-xs font-extrabold text-white cursor-pointer"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              WhatsApp
             </button>
             <button
               type="button"

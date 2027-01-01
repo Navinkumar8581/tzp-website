@@ -1,10 +1,9 @@
 ﻿import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { ArrowRight, LogIn, MapPin, Menu, Moon, Phone, Sun, X } from 'lucide-react';
+import { ArrowRight, LogIn, MapPin, Menu, Phone, X } from 'lucide-react';
 import { TzpLogo } from '../common/TzpLogo';
 import { SocialButtons } from '../common/SocialButtons';
 import { useSite } from '../../context/SiteContext';
-import { useTheme } from '../../context/ThemeContext';
 
 const NAV_LINKS = [
   { to: '/', label: 'Home' },
@@ -19,7 +18,6 @@ const NAV_LINKS = [
 export function Navbar() {
   const [open, setOpen] = useState(false);
   const { contact, announcements } = useSite();
-  const { theme, toggleTheme } = useTheme();
 
   return (
     <header className="sticky top-0 z-40 bg-white border-b border-neutral-200">
@@ -71,19 +69,6 @@ export function Navbar() {
 
         {/* Desktop Right Actions */}
         <div className="hidden lg:flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            title={theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
-            className="tzp-theme-btn inline-flex h-9 w-9 items-center justify-center rounded-lg border border-neutral-300 bg-white text-[#171717] hover:border-[#F4510B] transition-colors cursor-pointer"
-          >
-            {theme === 'dark' ? (
-              <Sun className="h-4 w-4 text-[#FFC928]" />
-            ) : (
-              <Moon className="h-4 w-4 text-[#F4510B]" />
-            )}
-          </button>
 
           <a
             href={`tel:${contact.phone_number}`}
@@ -111,7 +96,7 @@ export function Navbar() {
           </Link>
         </div>
 
-        {/* Mobile Actions: Portal Login + Dark Mode Toggle + Orange Hamburger */}
+        {/* Mobile Actions: Portal Login + Orange Hamburger */}
         <div className="flex lg:hidden items-center gap-1.5 shrink-0">
           <Link
             to="/login"
@@ -121,19 +106,6 @@ export function Navbar() {
             <LogIn className="h-3.5 w-3.5 text-[#FFC928]" />
             Login
           </Link>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            title={theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
-            className="tzp-theme-btn inline-flex h-10 w-10 items-center justify-center rounded-lg border border-neutral-300 bg-white text-[#171717]"
-          >
-            {theme === 'dark' ? (
-              <Sun className="h-4 w-4 text-[#FFC928]" />
-            ) : (
-              <Moon className="h-4 w-4 text-[#F4510B]" />
-            )}
-          </button>
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}

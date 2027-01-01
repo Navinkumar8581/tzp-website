@@ -11,6 +11,8 @@ import {
 } from '../validators/imsSchemas.js';
 import { sendError, sendSuccess } from '../utils/errors.js';
 import { logAudit } from '../services/auditService.js';
+import { uploadImageMiddleware } from '../middleware/upload.js';
+import { uploadBuffer } from '../services/storageService.js';
 import {
   getAllPermissionsCatalog,
   getUserPermissionMatrix,
@@ -632,3 +634,65 @@ imsAdminRouter.get('/audit-logs', async (req, res, next) => {
     next(err);
   }
 });
+
+// GET /api/v1/ims/admin/signature
+imsAdminRouter.get('/signature', async (_req, res, next) => {
+  try {
+    const [rows] = await pool.query(
+      `SELECT authorized_signature_name, authorized_signature_url FROM contact_settings WHERE id = 1 LIMIT 1`
+    );
+    const row = (rows as Array<{ authorized_signature_name: string | null; authorized_signature_url: string | null }>)[0];
+    sendSuccess(res, {
+      authorizedSignatureName: row?.authorized_signature_name || 'Authorized Signature',
+      authorizedSignatureUrl: row?.authorized_signature_url || null,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PUT /api/v1/ims/admin/signature
+imsAdminRouter.put('/signature', async (req, res, next) => {
+  try {
+    const name = typeof req.body?.authorizedSignatureName === 'string' ? req.body.authorizedSignatureName.trim().slice(0, 120) : '';
+    const url = typeof req.body?.authorizedSignatureUrl === 'string' ? req.body.authorizedSignatureUrl.trim() : null;
+    await pool.query(
+      `UPDATE contact_settings SET authorized_signature_name = ?, authorized_signature_url = ? WHERE id = 1`,
+      [name || 'Authorized Signature', url || null]
+    );
+    sendSuccess(res, {
+      authorizedSignatureName: name || 'Authorized Signature',
+      authorizedSignatureUrl: url || null,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/v1/ims/admin/signature/upload
+imsAdminRouter.post(
+  '/signature/upload',
+  uploadImageMiddleware.single('signature'),
+  async (req, res, next) => {
+    try {
+      if (!req.file) {
+        sendError(res, 400, 'Please select a signature image file.', 'FILE_REQUIRED');
+        return;
+      }
+      const stored = await uploadBuffer({
+        buffer: req.file.buffer,
+        originalFilename: req.file.originalname,
+        mimeType: req.file.mimetype,
+        prefix: 'students/photos',
+        visibility: 'public',
+      });
+      await pool.query(
+        `UPDATE contact_settings SET authorized_signature_url = ? WHERE id = 1`,
+        [stored.publicUrl]
+      );
+      sendSuccess(res, { authorizedSignatureUrl: stored.publicUrl });
+    } catch (err) {
+      next(err);
+    }
+  }
+);

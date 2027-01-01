@@ -483,3 +483,108 @@ imsStudentsRouter.post(
     }
   }
 );
+
+// POST /api/v1/ims/students/bulk-import (Bulk add students from CSV/Excel rows)
+imsStudentsRouter.post('/bulk-import', requireRole('ADMIN'), async (req, res, next) => {
+  const conn = await pool.getConnection();
+  try {
+    const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];
+    const defaultCourseId = req.body?.courseId ? Number(req.body.courseId) : null;
+    const defaultBatchId = req.body?.batchId ? Number(req.body.batchId) : null;
+    if (rows.length === 0 || rows.length > 500) {
+      sendError(res, 400, 'Provide between 1 and 500 student rows.', 'INVALID_BULK_ROWS');
+      return;
+    }
+
+    let importedCount = 0;
+    const errors: Array<{ row: number; message: string }> = [];
+    const year = new Date().getFullYear();
+
+    for (let i = 0; i < rows.length; i += 1) {
+      const r = rows[i] as Record<string, unknown>;
+      const fullName = String(r.fullName || r.full_name || '').trim();
+      const fatherGuardianName = String(r.fatherGuardianName || r.father_guardian_name || '').trim();
+      const guardianMobile = String(r.guardianMobile || r.guardian_mobile || '').replace(/\D/g, '');
+      const mobileRaw = String(r.mobile || '').replace(/\D/g, '');
+      const mobile = mobileRaw.length >= 7 ? mobileRaw : guardianMobile;
+      const address = String(r.address || 'Muzaffarpur, Bihar').trim();
+      const admissionDate = /^\d{4}-\d{2}-\d{2}$/.test(String(r.admissionDate || r.admission_date || ''))
+        ? String(r.admissionDate || r.admission_date)
+        : new Date().toISOString().slice(0, 10);
+
+      if (fullName.length < 2 || fatherGuardianName.length < 2 || guardianMobile.length < 7) {
+        errors.push({ row: i + 1, message: 'Full Name, Guardian Name, and 7+ digit Guardian Mobile are required.' });
+        continue;
+      }
+
+      try {
+        await conn.beginTransaction();
+        const suffix = crypto.randomInt(100000, 999999);
+        const studentCode = `TZP-STU-${year}-${suffix}`;
+        const username = `stu.${fullName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) || 'tzp'}.${suffix}`;
+        const tempPass = `Tzp@${suffix}`;
+        const hash = await bcrypt.hash(tempPass, 10);
+
+        const [uRes] = await conn.query(
+          `INSERT INTO users (username, full_name, phone, role, password_hash, must_change_password, is_active, created_by)
+           VALUES (?, ?, ?, 'STUDENT', ?, 1, 1, ?)`,
+          [username, fullName, mobile, hash, req.user!.id]
+        );
+        const userId = (uRes as { insertId: number }).insertId;
+
+        const [sRes] = await conn.query(
+          `INSERT INTO students (
+             student_id, user_id, full_name, mobile, address,
+             father_guardian_name, guardian_mobile, admission_date, status, created_by
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`,
+          [studentCode, userId, fullName, mobile, address, fatherGuardianName, guardianMobile, admissionDate, req.user!.id]
+        );
+        const studentDbId = (sRes as { insertId: number }).insertId;
+
+        if (defaultCourseId && defaultBatchId) {
+          await conn.query(
+            `INSERT INTO enrolments (student_id, course_id, batch_id, enrolment_date, status, created_by)
+             VALUES (?, ?, ?, ?, 'active', ?)`,
+            [studentDbId, defaultCourseId, defaultBatchId, admissionDate, req.user!.id]
+          );
+        }
+
+        await conn.commit();
+        importedCount += 1;
+      } catch (rowErr) {
+        await conn.rollback().catch(() => {});
+        errors.push({ row: i + 1, message: rowErr instanceof Error ? rowErr.message : 'Insert failed' });
+      }
+    }
+
+    sendSuccess(res, { importedCount, errorCount: errors.length, errors }, 201);
+  } catch (err) {
+    next(err);
+  } finally {
+    conn.release();
+  }
+});
+
+// PATCH /api/v1/ims/students/bulk-update (Bulk status change)
+imsStudentsRouter.patch('/bulk-update', requireRole('ADMIN'), async (req, res, next) => {
+  try {
+    const studentIds = Array.isArray(req.body?.studentIds)
+      ? req.body.studentIds.map((id: unknown) => Number(id)).filter((id: number) => Number.isInteger(id) && id > 0)
+      : [];
+    const status = req.body?.status === 'active' || req.body?.status === 'inactive' ? req.body.status : null;
+
+    if (studentIds.length === 0 || !status) {
+      sendError(res, 400, 'Select at least one student and a valid status.', 'INVALID_BULK_UPDATE');
+      return;
+    }
+
+    await pool.query(
+      `UPDATE students SET status = ? WHERE id IN (?) AND deleted_at IS NULL`,
+      [status, studentIds]
+    );
+
+    sendSuccess(res, { updatedCount: studentIds.length });
+  } catch (err) {
+    next(err);
+  }
+});

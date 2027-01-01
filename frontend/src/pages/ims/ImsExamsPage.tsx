@@ -477,8 +477,8 @@ export function ImsExamsPage() {
 
       {/* Printable Paper / Answer Key Modal */}
       {paperData && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl bg-white shadow-2xl overflow-hidden">
+        <div className="ims-print-modal fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 print:static print:bg-white print:p-0">
+          <div className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl bg-white shadow-2xl overflow-hidden print:max-w-none print:max-h-none print:rounded-none print:shadow-none print:overflow-visible">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-3 print:hidden">
               <h3 className="text-sm font-extrabold text-[#101C3A]">
                 {paperData.includeAnswers ? 'Teacher Answer Key' : 'Student Question Paper'} — Set{' '}

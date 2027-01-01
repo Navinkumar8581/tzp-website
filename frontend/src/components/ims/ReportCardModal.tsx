@@ -1,5 +1,6 @@
-import { Printer, X } from 'lucide-react';
+import { MessageCircle, Printer, X } from 'lucide-react';
 import { TzpLogo } from '../common/TzpLogo';
+import { useSite } from '../../context/SiteContext';
 
 export interface ReportCardSummary {
   exam_id: number;
@@ -47,6 +48,8 @@ export function ReportCardModal({
     address?: string;
     phone_number?: string;
     email?: string;
+    authorized_signature_name?: string | null;
+    authorized_signature_url?: string | null;
   } | null;
   template?: {
     header_title?: string;
@@ -57,12 +60,42 @@ export function ReportCardModal({
   } | null;
   onClose: () => void;
 }) {
+  const { contact } = useSite();
+  const sigName =
+    institute?.authorized_signature_name ||
+    (contact as unknown as { authorized_signature_name?: string })?.authorized_signature_name ||
+    'Authorized Signature';
+  const sigUrl =
+    institute?.authorized_signature_url ||
+    (contact as unknown as { authorized_signature_url?: string })?.authorized_signature_url ||
+    null;
+
+  const shareOnWhatsApp = () => {
+    const text = [
+      `*Tech Zen पाठशाला (TZP) — Report Card*`,
+      `Student: *${summary.student_name}* (${summary.student_code})`,
+      `Course: ${summary.course_name}${summary.batch_name ? ` (${summary.batch_name})` : ''}`,
+      `Exam: ${summary.exam_title} (${summary.exam_code})`,
+      `Marks: *${summary.total_obtained} / ${summary.total_max}* (${summary.percentage}%)`,
+      `Grade: *${summary.grade}* • Result: *${summary.result_status}*${summary.batch_rank ? ` • Rank #${summary.batch_rank}` : ''}`,
+    ].join('\n');
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  };
+
   return (
     <div className="ims-print-modal fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 print:static print:bg-white print:p-0">
       <div className="w-full max-w-2xl max-h-[92vh] flex flex-col rounded-2xl bg-white shadow-2xl overflow-hidden print:max-w-none print:max-h-none print:rounded-none print:shadow-none print:overflow-visible">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 print:hidden">
           <h3 className="text-sm font-extrabold text-[#101C3A]">Student Report Card</h3>
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={shareOnWhatsApp}
+              className="inline-flex items-center gap-1 rounded-lg bg-[#16A36A] hover:bg-[#128556] px-3 py-1.5 text-xs font-extrabold text-white cursor-pointer"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              WhatsApp
+            </button>
             <button
               type="button"
               onClick={() => window.print()}
@@ -114,27 +147,27 @@ export function ReportCardModal({
           </div>
 
           {/* Subject-wise Marks */}
-          <div className="overflow-hidden rounded-xl border border-slate-200">
-            <table className="w-full text-left">
+          <div className="overflow-x-auto rounded-xl border border-slate-200">
+            <table className="w-full text-left min-w-[420px]">
               <thead className="border-b border-slate-200 bg-[#101C3A] text-white uppercase text-[10px]">
                 <tr>
-                  <th className="px-3 py-2.5">Subject</th>
-                  <th className="px-3 py-2.5 text-right">Max</th>
-                  <th className="px-3 py-2.5 text-right">Passing</th>
-                  <th className="px-3 py-2.5 text-right">Obtained</th>
-                  <th className="px-3 py-2.5 text-right">Grace</th>
-                  <th className="px-3 py-2.5">Status / Remarks</th>
+                  <th className="px-2.5 py-2 sm:px-3 sm:py-2.5">Subject</th>
+                  <th className="px-2 py-2 sm:px-3 sm:py-2.5 text-right">Max</th>
+                  <th className="px-2 py-2 sm:px-3 sm:py-2.5 text-right">Pass</th>
+                  <th className="px-2 py-2 sm:px-3 sm:py-2.5 text-right">Obtained</th>
+                  <th className="px-2 py-2 sm:px-3 sm:py-2.5 text-right">Grace</th>
+                  <th className="px-2.5 py-2 sm:px-3 sm:py-2.5">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 text-[11px] sm:text-xs">
                 {subjects.map((s) => (
                   <tr key={s.id}>
-                    <td className="px-3 py-2 font-bold">{s.subject_name}</td>
-                    <td className="px-3 py-2 text-right">{s.max_marks}</td>
-                    <td className="px-3 py-2 text-right">{s.passing_marks}</td>
-                    <td className="px-3 py-2 text-right font-extrabold">{s.marks_obtained}</td>
-                    <td className="px-3 py-2 text-right">{s.grace_marks}</td>
-                    <td className="px-3 py-2 text-slate-600">
+                    <td className="px-2.5 py-2 sm:px-3 font-bold">{s.subject_name}</td>
+                    <td className="px-2 py-2 sm:px-3 text-right">{s.max_marks}</td>
+                    <td className="px-2 py-2 sm:px-3 text-right">{s.passing_marks}</td>
+                    <td className="px-2 py-2 sm:px-3 text-right font-extrabold">{s.marks_obtained}</td>
+                    <td className="px-2 py-2 sm:px-3 text-right">{s.grace_marks}</td>
+                    <td className="px-2.5 py-2 sm:px-3 text-slate-600">
                       {s.attendance_status}
                       {s.remarks ? ` • ${s.remarks}` : ''}
                     </td>
@@ -180,8 +213,13 @@ export function ReportCardModal({
           {/* Signatures */}
           <div className="pt-8 flex items-end justify-between text-[11px] text-slate-500">
             <p>{template?.footer_note || 'Tech Zen पाठशाला (TZP)'}</p>
-            <div className="w-40 border-t border-slate-400 pt-1 text-right font-bold text-[#101C3A]">
-              Authorized Signature
+            <div className="text-right">
+              {sigUrl && (
+                <img src={sigUrl} alt={sigName} className="h-10 object-contain ml-auto mb-1" />
+              )}
+              <div className="w-40 border-t border-slate-400 pt-1 font-bold text-[#101C3A]">
+                {sigName}
+              </div>
             </div>
           </div>
         </div>

@@ -1,5 +1,6 @@
 import { Printer, X } from 'lucide-react';
 import { TzpLogo } from '../common/TzpLogo';
+import { useSite } from '../../context/SiteContext';
 
 export interface IdCardStudentData {
   id: number;
@@ -24,6 +25,8 @@ interface StudentIdCardModalProps {
     address?: string;
     phone_number?: string;
     email?: string;
+    authorized_signature_name?: string | null;
+    authorized_signature_url?: string | null;
   } | null;
   onClose: () => void;
 }
@@ -48,6 +51,15 @@ function SingleIdCard({
   student: IdCardStudentData;
   institute?: StudentIdCardModalProps['institute'];
 }) {
+  const { contact } = useSite();
+  const sigName =
+    institute?.authorized_signature_name ||
+    (contact as unknown as { authorized_signature_name?: string })?.authorized_signature_name ||
+    'Authorized Signatory';
+  const sigUrl =
+    institute?.authorized_signature_url ||
+    (contact as unknown as { authorized_signature_url?: string })?.authorized_signature_url ||
+    null;
   const track = detectStudentTrack(student);
   const isAcademic = track === 'academic';
 
@@ -144,9 +156,12 @@ function SingleIdCard({
       </div>
 
       {/* Footer Signature */}
-      <div className="border-t border-slate-200 bg-slate-50 px-4 py-2 flex items-center justify-between text-[10px] text-slate-500">
+      <div className="border-t border-slate-200 bg-slate-50 px-4 py-2 flex items-end justify-between text-[10px] text-slate-500">
         <span>Adm. Date: {String(student.admission_date).slice(0, 10)}</span>
-        <span className="font-bold text-[#101C3A]">Authorized Signatory</span>
+        <div className="text-right">
+          {sigUrl && <img src={sigUrl} alt={sigName} className="h-6 object-contain ml-auto mb-0.5" />}
+          <span className="font-bold text-[#101C3A]">{sigName}</span>
+        </div>
       </div>
     </div>
   );

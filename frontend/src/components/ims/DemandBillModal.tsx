@@ -1,5 +1,6 @@
-import { Printer, X } from 'lucide-react';
+import { MessageCircle, Printer, X } from 'lucide-react';
 import { TzpLogo } from '../common/TzpLogo';
+import { useSite } from '../../context/SiteContext';
 
 export interface DemandBillAccount {
   id: number;
@@ -24,6 +25,32 @@ export function DemandBillModal({
   onClose: () => void;
 }) {
   const billDate = new Date().toISOString().slice(0, 10);
+  const { contact } = useSite();
+  const sigName =
+    (contact as unknown as { authorized_signature_name?: string })?.authorized_signature_name ||
+    'Accountant / Admin';
+  const sigUrl =
+    (contact as unknown as { authorized_signature_url?: string })?.authorized_signature_url ||
+    null;
+
+  const shareDueReminder = (acc: DemandBillAccount) => {
+    const cleanPhone = String(acc.mobile || '').replace(/\D/g, '');
+    const waPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+    const text = [
+      `*Tech Zen पाठशाला (TZP) — Fee Due Reminder*`,
+      `Dear Parent/Student (${acc.student_name} • ${acc.student_code}),`,
+      `Course: ${acc.course_name} (${acc.batch_name})`,
+      `Total Fee: ₹${Number(acc.net_payable).toLocaleString('en-IN')}`,
+      `Paid: ₹${Number(acc.total_paid).toLocaleString('en-IN')}`,
+      `*Pending Due: ₹${Number(acc.remaining_balance).toLocaleString('en-IN')}*`,
+      `Please submit the pending fee at the earliest. Thank you!`,
+    ].join('\n');
+    window.open(
+      `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`,
+      '_blank',
+      'noopener,noreferrer'
+    );
+  };
 
   return (
     <div className="ims-print-modal fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 print:static print:bg-white print:p-0">
@@ -113,9 +140,22 @@ export function DemandBillModal({
                   </tbody>
                 </table>
 
-                <div className="flex items-center justify-between text-[9px] text-slate-500 pt-0.5">
-                  <span>Please clear pending dues on time.</span>
-                  <span className="font-bold text-[#101C3A]">Accountant / Admin</span>
+                <div className="flex items-end justify-between text-[9px] text-slate-500 pt-0.5">
+                  <div className="flex items-center gap-2">
+                    <span>Please clear pending dues on time.</span>
+                    <button
+                      type="button"
+                      onClick={() => shareDueReminder(acc)}
+                      className="print:hidden inline-flex items-center gap-0.5 rounded bg-[#16A36A] px-1.5 py-0.5 text-[9px] font-bold text-white cursor-pointer"
+                    >
+                      <MessageCircle className="h-2.5 w-2.5" />
+                      WhatsApp Due
+                    </button>
+                  </div>
+                  <div className="text-right">
+                    {sigUrl && <img src={sigUrl} alt={sigName} className="h-5 object-contain ml-auto mb-0.5" />}
+                    <span className="font-bold text-[#101C3A]">{sigName}</span>
+                  </div>
                 </div>
               </div>
             ))}

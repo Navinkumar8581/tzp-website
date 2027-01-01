@@ -25,11 +25,14 @@ imsPortalRouter.get('/teacher/overview', requireRole('TEACHER', 'ADMIN'), async 
     );
 
     const [announcements] = await pool.query(
-      `SELECT id, title, message, created_at
+      `SELECT id, title, message, target_audience, starts_at, ends_at, created_at
        FROM announcements
        WHERE is_published = 1
+         AND target_audience IN ('ALL', 'TEACHER')
+         AND (starts_at IS NULL OR starts_at <= NOW())
+         AND (ends_at IS NULL OR ends_at >= NOW())
        ORDER BY display_order ASC, created_at DESC
-       LIMIT 5`
+       LIMIT 10`
     );
 
     sendSuccess(res, {
@@ -68,11 +71,14 @@ imsPortalRouter.get('/student/overview', requireRole('STUDENT', 'ADMIN'), async 
     }
 
     const [announcements] = await pool.query(
-      `SELECT id, title, message, created_at
+      `SELECT id, title, message, target_audience, starts_at, ends_at, created_at
        FROM announcements
        WHERE is_published = 1
+         AND target_audience IN ('ALL', 'STUDENT')
+         AND (starts_at IS NULL OR starts_at <= NOW())
+         AND (ends_at IS NULL OR ends_at >= NOW())
        ORDER BY display_order ASC, created_at DESC
-       LIMIT 5`
+       LIMIT 10`
     );
 
     sendSuccess(res, {
@@ -102,11 +108,14 @@ imsPortalRouter.get('/parent/overview', requireRole('PARENT', 'ADMIN'), async (r
     );
 
     const [announcements] = await pool.query(
-      `SELECT id, title, message, created_at
+      `SELECT id, title, message, target_audience, starts_at, ends_at, created_at
        FROM announcements
        WHERE is_published = 1
+         AND target_audience IN ('ALL', 'PARENT')
+         AND (starts_at IS NULL OR starts_at <= NOW())
+         AND (ends_at IS NULL OR ends_at >= NOW())
        ORDER BY display_order ASC, created_at DESC
-       LIMIT 5`
+       LIMIT 10`
     );
 
     sendSuccess(res, {
@@ -441,7 +450,7 @@ async function fetchStudentFeeBundle(studentDbId: number) {
      INNER JOIN courses c ON c.id = sfa.course_id
      INNER JOIN batches b ON b.id = sfa.batch_id
      INNER JOIN users u ON u.id = fr.issued_by
-     WHERE fr.student_id = ?
+     WHERE fr.student_id = ? AND fr.status != 'Cancelled' AND fp.status != 'Cancelled'
      ORDER BY fr.payment_date DESC, fr.id DESC`,
     [studentDbId]
   );

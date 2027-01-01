@@ -321,8 +321,11 @@ imsFeesRouter.post(
       }
 
       const [enrRows] = await conn.query(
-        `SELECT e.id, e.student_id, e.course_id, e.batch_id, e.agreed_fee, e.discount_amount, e.enrolment_date
-         FROM enrolments e WHERE e.id = ? LIMIT 1`,
+        `SELECT e.id, e.student_id, e.course_id, e.batch_id, e.agreed_fee, e.discount_amount, e.enrolment_date,
+                s.admission_date
+         FROM enrolments e
+         INNER JOIN students s ON s.id = e.student_id
+         WHERE e.id = ? LIMIT 1`,
         [body.enrolmentId]
       );
       const enr = (
@@ -334,6 +337,7 @@ imsFeesRouter.post(
           agreed_fee: string;
           discount_amount: string;
           enrolment_date: string;
+          admission_date: string;
         }>
       )[0];
 
@@ -391,35 +395,69 @@ imsFeesRouter.post(
       );
       const accountId = (accRes as { insertId: number }).insertId;
 
-      const baseDate = body.firstDueDate || toIsoDate(enr.enrolment_date);
+      const admissionDateIso = toIsoDate(enr.admission_date || enr.enrolment_date);
+      const admissionMonth = admissionDateIso.slice(0, 7);
+      const baseDate = body.firstDueDate || admissionDateIso;
 
       if (body.customInstallments && body.customInstallments.length > 0) {
+        let activeNet = 0;
         for (let i = 0; i < body.customInstallments.length; i += 1) {
           const item = body.customInstallments[i];
+          const isBeforeAdmission = item.dueDate.slice(0, 7) < admissionMonth;
+          const dueAmt = isBeforeAdmission ? 0 : item.amountDue;
+          activeNet += dueAmt;
           await conn.query(
             `INSERT INTO fee_installments (fee_account_id, installment_number, title, due_date, amount_due, status)
-             VALUES (?, ?, ?, ?, ?, 'Pending')`,
-            [accountId, i + 1, item.title, item.dueDate, item.amountDue]
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [
+              accountId,
+              i + 1,
+              isBeforeAdmission ? `${item.title} (Pre-Admission ₹0)` : item.title,
+              item.dueDate,
+              dueAmt,
+              dueAmt === 0 ? 'Paid' : 'Pending',
+            ]
+          );
+        }
+        if (activeNet !== netPayable) {
+          await conn.query(
+            `UPDATE student_fee_accounts SET net_payable = ?, remaining_balance = ?, status = ? WHERE id = ?`,
+            [activeNet, activeNet, activeNet === 0 ? 'Paid' : 'Pending', accountId]
           );
         }
       } else {
         const count = Math.max(1, structure?.installment_count ?? 1);
         const baseAmount = Math.floor((netPayable / count) * 100) / 100;
         let allocated = 0;
+        let activeNet = 0;
         for (let i = 1; i <= count; i += 1) {
-          const amt = i === count ? Math.round((netPayable - allocated) * 100) / 100 : baseAmount;
-          allocated += amt;
+          const rawAmt = i === count ? Math.round((netPayable - allocated) * 100) / 100 : baseAmount;
+          allocated += rawAmt;
+          const dueDateStr = addMonthsIso(baseDate, i - 1);
+          const isBeforeAdmission = dueDateStr.slice(0, 7) < admissionMonth;
+          const amt = isBeforeAdmission ? 0 : rawAmt;
+          activeNet += amt;
           await conn.query(
             `INSERT INTO fee_installments (fee_account_id, installment_number, title, due_date, amount_due, status)
              VALUES (?, ?, ?, ?, ?, ?)`,
             [
               accountId,
               i,
-              count === 1 ? 'Full Course Fee' : `Installment ${i} of ${count}`,
-              addMonthsIso(baseDate, i - 1),
+              count === 1
+                ? 'Full Course Fee'
+                : isBeforeAdmission
+                  ? `Installment ${i} of ${count} (Pre-Admission ₹0)`
+                  : `Installment ${i} of ${count}`,
+              dueDateStr,
               amt,
               amt === 0 ? 'Paid' : 'Pending',
             ]
+          );
+        }
+        if (activeNet !== netPayable) {
+          await conn.query(
+            `UPDATE student_fee_accounts SET net_payable = ?, remaining_balance = ?, status = ? WHERE id = ?`,
+            [activeNet, activeNet, activeNet === 0 ? 'Paid' : 'Pending', accountId]
           );
         }
       }

@@ -4,7 +4,7 @@ import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { allowedOrigins, env } from './config/env.js';
-import { closeDbPool } from './config/db.js';
+import { closeDbPool, pool } from './config/db.js';
 import { generalApiLimiter } from './middleware/rateLimit.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { healthRouter } from './routes/healthRoutes.js';
@@ -128,8 +128,26 @@ app.get('/', (_req, res) => {
 app.use(notFoundHandler);
 app.use(errorHandler);
 
+async function ensureEnhancementColumns() {
+  const alters = [
+    'ALTER TABLE contact_settings ADD COLUMN authorized_signature_name VARCHAR(120) NULL',
+    'ALTER TABLE contact_settings ADD COLUMN authorized_signature_url TEXT NULL',
+    "ALTER TABLE announcements ADD COLUMN target_audience ENUM('ALL', 'PUBLIC', 'PARENT', 'STUDENT', 'TEACHER') NOT NULL DEFAULT 'ALL'",
+    'ALTER TABLE announcements ADD COLUMN starts_at DATETIME NULL',
+    'ALTER TABLE announcements ADD COLUMN ends_at DATETIME NULL',
+  ];
+  for (const sql of alters) {
+    try {
+      await pool.query(sql);
+    } catch {
+      // Column already exists or table will be migrated
+    }
+  }
+}
+
 const server = app.listen(env.PORT, () => {
   console.log(`[${env.APP_NAME}] Listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
+  void ensureEnhancementColumns();
 });
 
 async function shutdown(signal: string) {

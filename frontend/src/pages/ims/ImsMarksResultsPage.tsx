@@ -469,10 +469,10 @@ export function ImsMarksResultsPage() {
                                   setCorrTarget(s);
                                   setCorrMarks(s.marks_obtained ?? '0');
                                 }}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 font-bold cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 hover:border-[#F47721] px-2.5 py-1 font-bold text-[#101C3A] cursor-pointer"
                               >
-                                <Edit3 className="h-3 w-3" />
-                                {s.mark_status}
+                                <Edit3 className="h-3 w-3 text-[#F47721]" />
+                                Edit ({s.mark_status})
                               </button>
                             ) : (
                               <span className="text-slate-400">New</span>

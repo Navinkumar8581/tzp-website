@@ -51,6 +51,7 @@ publicRouter.get('/site-data', async (_req, res, next) => {
       `SELECT id, title, message, link_url, display_order
        FROM announcements
        WHERE is_published = 1
+         AND target_audience IN ('ALL', 'PUBLIC')
          AND (starts_at IS NULL OR starts_at <= NOW())
          AND (ends_at IS NULL OR ends_at >= NOW())
        ORDER BY display_order ASC, created_at DESC

@@ -760,6 +760,28 @@ export function ImsParentDashboardPage() {
         )}
       </div>
 
+      {overview.announcements.length > 0 && (
+        <div className="rounded-2xl border border-[#FFC928] bg-[#FFF8EB] p-4 space-y-2 shadow-xs">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-extrabold text-[#101C3A] flex items-center gap-2">
+              <Bell className="h-4 w-4 text-[#F4510B]" />
+              Parent Notices &amp; Announcements
+            </h2>
+            <span className="rounded-full bg-[#F4510B] px-2 py-0.5 text-[10px] font-extrabold text-white">
+              {overview.announcements.length} Active
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            {overview.announcements.map((a) => (
+              <div key={a.id} className="rounded-xl bg-white border border-[#FFC928]/60 px-3 py-2 text-xs">
+                <p className="font-extrabold text-[#101C3A]">{a.title}</p>
+                {a.message && <p className="text-slate-600 mt-0.5">{a.message}</p>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {overview.linkedChildren.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
           No children are currently linked to your parent account. Please contact the Institute Admin.
@@ -788,6 +810,54 @@ export function ImsParentDashboardPage() {
           ) : (
             childDetail && (
               <div className="space-y-4">
+                {/* Highlighted Latest Exam Results Banner */}
+                {childResults && childResults.results.length > 0 && (
+                  <div className="rounded-2xl border-2 border-[#16A36A]/40 bg-gradient-to-r from-[#ECFDF5] to-white p-4 shadow-xs">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+                      <div>
+                        <span className="inline-block rounded-full bg-[#16A36A] px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-white">
+                          Latest Published Result
+                        </span>
+                        <h2 className="text-base font-extrabold text-[#101C3A] mt-1">
+                          {childResults.results[0].exam_title} ({childResults.results[0].exam_code})
+                        </h2>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSectionTab('exams')}
+                        className="rounded-xl bg-[#101C3A] px-4 py-2 text-xs font-extrabold text-[#FFC928] cursor-pointer w-fit"
+                      >
+                        View Full Report Card
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                      <div className="rounded-xl bg-white border border-slate-200 p-2.5">
+                        <p className="text-slate-500">Marks</p>
+                        <p className="font-extrabold text-[#101C3A]">
+                          {childResults.results[0].total_obtained} / {childResults.results[0].total_max}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-white border border-slate-200 p-2.5">
+                        <p className="text-slate-500">Percentage</p>
+                        <p className="font-extrabold text-[#F47721]">{childResults.results[0].percentage}%</p>
+                      </div>
+                      <div className="rounded-xl bg-white border border-slate-200 p-2.5">
+                        <p className="text-slate-500">Grade</p>
+                        <p className="font-extrabold text-[#101C3A]">
+                          {childResults.results[0].grade} ({childResults.results[0].division})
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-white border border-slate-200 p-2.5">
+                        <p className="text-slate-500">Result &amp; Rank</p>
+                        <p className={`font-extrabold ${childResults.results[0].result_status === 'Pass' ? 'text-[#16A36A]' : 'text-[#DC3545]'}`}>
+                          {childResults.results[0].result_status}
+                          {childResults.results[0].batch_rank ? ` • #${childResults.results[0].batch_rank}` : ''}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-2 text-xs">
                     <h2 className="text-base font-extrabold text-[#101C3A] flex items-center gap-2 mb-2">
@@ -895,8 +965,6 @@ export function ImsParentDashboardPage() {
           )}
         </>
       )}
-
-      <AnnouncementsBox announcements={overview.announcements} />
     </div>
   );
 }

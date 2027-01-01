@@ -203,6 +203,9 @@ export const announcementSchema = z.object({
   link_url: optionalSafeUrl,
   is_published: z.boolean().default(true),
   display_order: z.coerce.number().int().min(0).max(9999).default(0),
+  target_audience: z.enum(['ALL', 'PUBLIC', 'PARENT', 'STUDENT', 'TEACHER']).default('ALL'),
+  starts_at: z.string().trim().optional().nullable(),
+  ends_at: z.string().trim().optional().nullable(),
 });
 
 export const websiteContentUpdateSchema = z.object({

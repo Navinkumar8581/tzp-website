@@ -10,7 +10,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { apiRequest } from '../../services/apiClient';
+import { apiRequest, getApiBaseUrl } from '../../services/apiClient';
 import { ErrorBanner, LoadingState } from '../../components/common/StateViews';
 import { usePageMeta } from '../../hooks/usePageMeta';
 
@@ -228,6 +228,42 @@ export function ImsQuestionBankPage() {
     }
   };
 
+  const handleDownloadTemplate = () => {
+    const header =
+      'chapter_name,topic_name,question_type,difficulty,title,description,option_a,option_b,option_c,option_d,correct_answer,marks,negative_marks,explanation\n';
+    const sample =
+      '"Number Systems","Real Numbers","MCQ","Easy","What is the HCF of 12 and 18?","","4","6","12","2","B",1,0,"6 divides both 12 and 18"\n';
+    const blob = new Blob(['\uFEFF' + header + sample], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'tzp-question-import-template.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportCsv = async () => {
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/ims/question-bank/export/csv`, {
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error('Failed to export CSV');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'tzp-question-bank-export.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Export failed');
+    }
+  };
+
   const handleBulkImport = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
@@ -256,13 +292,14 @@ export function ImsQuestionBankPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <a
-            href="/api/v1/ims/question-bank/export/csv"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-extrabold text-[#101C3A]"
+          <button
+            type="button"
+            onClick={() => void handleExportCsv()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-extrabold text-[#101C3A] cursor-pointer"
           >
             <Download className="h-4 w-4" />
             Export CSV
-          </a>
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -620,13 +657,29 @@ export function ImsQuestionBankPage() {
                 <X className="h-5 w-5 text-slate-400" />
               </button>
             </div>
-            <a
-              href="/api/v1/ims/question-bank/import-template"
-              className="inline-flex items-center gap-1 text-xs font-bold text-[#F47721] hover:underline"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Download CSV Template
-            </a>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={handleDownloadTemplate}
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#F47721] hover:underline cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Download CSV Template (Excel)
+              </button>
+              <label className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs font-bold text-[#101C3A] cursor-pointer">
+                <FileUp className="h-3.5 w-3.5 text-[#F47721]" />
+                Choose .CSV File
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (f) setCsvText(await f.text());
+                  }}
+                />
+              </label>
+            </div>
             <form onSubmit={handleBulkImport} className="space-y-3 text-xs">
               <select
                 required

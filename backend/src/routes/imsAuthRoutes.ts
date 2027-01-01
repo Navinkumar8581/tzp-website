@@ -329,3 +329,106 @@ imsAuthRouter.post(
     }
   }
 );
+
+// Self-service Forgot Password (verifies Username/Email + Registered Phone for Teacher/Parent/Student)
+imsAuthRouter.post('/forgot-password', loginRateLimiter, async (req, res, next) => {
+  try {
+    const identifier = typeof req.body?.identifier === 'string' ? req.body.identifier.trim() : '';
+    const phone = typeof req.body?.phone === 'string' ? req.body.phone.replace(/\D/g, '') : '';
+    const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+
+    if (!identifier || !phone || newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+      sendError(
+        res,
+        400,
+        'Enter your Username/Email, registered Mobile Number, and a New Password (8+ chars with letters and numbers).',
+        'VALIDATION_ERROR'
+      );
+      return;
+    }
+
+    const [rows] = await pool.query(
+      `SELECT u.id, u.username, u.email, u.phone, u.role, u.token_version,
+              t.phone AS teacher_phone, p.mobile AS parent_phone, s.mobile AS student_phone, s.guardian_mobile
+       FROM users u
+       LEFT JOIN teachers t ON t.user_id = u.id AND t.deleted_at IS NULL
+       LEFT JOIN parents p ON p.user_id = u.id AND p.deleted_at IS NULL
+       LEFT JOIN students s ON s.user_id = u.id AND s.deleted_at IS NULL
+       WHERE (u.username = ? OR u.email = ?) AND u.deleted_at IS NULL AND u.is_active = 1
+       LIMIT 1`,
+      [identifier, identifier]
+    );
+
+    const userRow = (
+      rows as Array<{
+        id: number;
+        username: string;
+        email: string | null;
+        phone: string | null;
+        role: string;
+        token_version: number;
+        teacher_phone: string | null;
+        parent_phone: string | null;
+        student_phone: string | null;
+        guardian_mobile: string | null;
+      }>
+    )[0];
+
+    if (!userRow) {
+      sendError(res, 404, 'No active account found with that Username or Email.', 'NOT_FOUND');
+      return;
+    }
+
+    const knownPhones = [
+      userRow.phone,
+      userRow.teacher_phone,
+      userRow.parent_phone,
+      userRow.student_phone,
+      userRow.guardian_mobile,
+    ]
+      .filter((v): v is string => Boolean(v))
+      .map((v) => v.replace(/\D/g, ''));
+
+    const matched = knownPhones.some((p) => p === phone || (p.length >= 10 && phone.length >= 10 && p.slice(-10) === phone.slice(-10)));
+    if (!matched) {
+      await logAudit({
+        actorUserId: userRow.id,
+        actorRole: userRow.role,
+        actorEmail: userRow.email ?? userRow.username,
+        action: 'forgot_password_phone_mismatch',
+        entityType: 'user',
+        entityId: userRow.id,
+        outcome: 'failure',
+        ipAddress: req.ip,
+      });
+      sendError(
+        res,
+        403,
+        'Mobile number does not match our records. Please contact Institute Admin (8581897198) to reset your password.',
+        'PHONE_MISMATCH'
+      );
+      return;
+    }
+
+    const newHash = await bcrypt.hash(newPassword, 12);
+    await pool.query(
+      `UPDATE users SET password_hash = ?, must_change_password = 0, token_version = token_version + 1 WHERE id = ?`,
+      [newHash, userRow.id]
+    );
+
+    await logAudit({
+      actorUserId: userRow.id,
+      actorRole: userRow.role,
+      actorEmail: userRow.email ?? userRow.username,
+      action: 'forgot_password_self_reset',
+      entityType: 'user',
+      entityId: userRow.id,
+      outcome: 'success',
+      ipAddress: req.ip,
+    });
+
+    sendSuccess(res, { message: 'Password reset successfully! You can now sign in with your new password.' });
+  } catch (err) {
+    next(err);
+  }
+});

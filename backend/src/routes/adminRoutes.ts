@@ -1438,9 +1438,21 @@ adminRouter.get('/announcements', async (_req, res, next) => {
 adminRouter.post('/announcements', validateBody(announcementSchema), async (req, res, next) => {
   try {
     const b = req.body;
+    const toSqlDt = (val?: string | null) =>
+      val && val.trim() ? val.trim().replace('T', ' ').slice(0, 19) : null;
     const [result] = await pool.query(
-      `INSERT INTO announcements (title, message, link_url, is_published, display_order) VALUES (?, ?, ?, ?, ?)`,
-      [b.title, b.message || null, b.link_url || null, b.is_published ? 1 : 0, b.display_order]
+      `INSERT INTO announcements (title, message, link_url, is_published, display_order, target_audience, starts_at, ends_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        b.title,
+        b.message || null,
+        b.link_url || null,
+        b.is_published ? 1 : 0,
+        b.display_order,
+        b.target_audience || 'ALL',
+        toSqlDt(b.starts_at),
+        toSqlDt(b.ends_at),
+      ]
     );
     sendSuccess(res, { id: (result as { insertId: number }).insertId }, 201);
   } catch (err) {

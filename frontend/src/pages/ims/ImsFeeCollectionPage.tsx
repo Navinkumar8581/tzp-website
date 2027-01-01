@@ -318,6 +318,40 @@ export function ImsFeeCollectionPage() {
     }
   };
 
+  const handleQuickMarkInstallmentPaid = async (inst: {
+    id: number;
+    amount_due: string;
+    amount_paid: string;
+    status: string;
+    title: string;
+  }) => {
+    if (!detail || inst.status === 'Paid') return;
+    const unpaid = Math.max(0, Math.round((Number(inst.amount_due) - Number(inst.amount_paid)) * 100) / 100);
+    if (unpaid <= 0) return;
+    setError('');
+    setAccountActionBusy(true);
+    try {
+      const res = await apiRequest<{ receiptNumber: string }>('/ims/fees/payments', {
+        method: 'POST',
+        body: JSON.stringify({
+          feeAccountId: detail.account.id,
+          installmentId: inst.id,
+          amount: unpaid,
+          paymentMethod: 'Cash',
+          paymentDate: payForm.paymentDate || new Date().toISOString().slice(0, 10),
+          remarks: `Marked Paid via tick box (${inst.title})`,
+        }),
+      });
+      await openDetail(detail.account.id);
+      await loadAccounts();
+      await openReceipt(res.data.receiptNumber);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to mark installment paid');
+    } finally {
+      setAccountActionBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -672,6 +706,7 @@ export function ImsFeeCollectionPage() {
                   <table className="w-full text-left">
                     <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase">
                       <tr>
+                        <th className="px-3 py-2 text-center">Paid</th>
                         <th className="px-3 py-2">Title</th>
                         <th className="px-3 py-2">Due Date</th>
                         <th className="px-3 py-2 text-right">Due</th>
@@ -682,6 +717,16 @@ export function ImsFeeCollectionPage() {
                     <tbody className="divide-y divide-slate-100">
                       {detail.installments.map((inst) => (
                         <tr key={inst.id}>
+                          <td className="px-3 py-2 text-center">
+                            <input
+                              type="checkbox"
+                              checked={inst.status === 'Paid'}
+                              disabled={inst.status === 'Paid' || accountActionBusy}
+                              onChange={() => void handleQuickMarkInstallmentPaid(inst)}
+                              title={inst.status === 'Paid' ? 'Already Paid' : 'Tick to mark this installment Paid'}
+                              className="h-4 w-4 accent-[#16A36A] cursor-pointer"
+                            />
+                          </td>
                           <td className="px-3 py-2 font-bold">{inst.title}</td>
                           <td className="px-3 py-2 font-mono">{String(inst.due_date).slice(0, 10)}</td>
                           <td className="px-3 py-2 text-right">₹{Number(inst.amount_due).toLocaleString('en-IN')}</td>

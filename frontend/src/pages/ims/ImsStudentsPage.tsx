@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { Camera, CreditCard, Eye, FileUp, Plus, Search, X } from 'lucide-react';
+import { Camera, CreditCard, Download, Eye, FileUp, Plus, Search, X } from 'lucide-react';
 import { apiRequest, formatApiError } from '../../services/apiClient';
 import { ErrorBanner, LoadingState } from '../../components/common/StateViews';
 import { StudentIdCardModal, IdCardStudentData } from '../../components/ims/StudentIdCardModal';
@@ -103,6 +103,98 @@ export function ImsStudentsPage() {
 
   const [detail, setDetail] = useState<StudentDetailData | null>(null);
   const [idCardStudents, setIdCardStudents] = useState<IdCardStudentData[] | null>(null);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [bulkImportOpen, setBulkImportOpen] = useState(false);
+  const [bulkCsvText, setBulkCsvText] = useState('');
+  const [bulkCourseId, setBulkCourseId] = useState('');
+  const [bulkBatchId, setBulkBatchId] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkResult, setBulkResult] = useState<{ importedCount: number; errorCount: number; errors: Array<{ row: number; message: string }> } | null>(null);
+
+  const downloadStudentCsvTemplate = () => {
+    const header = 'full_name,father_guardian_name,guardian_mobile,mobile,address,admission_date\n';
+    const sample = '"Rahul Kumar","Suresh Kumar","9876543210","9876543210","Muzaffarpur, Bihar","2026-07-01"\n';
+    const blob = new Blob(['\uFEFF' + header + sample], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'tzp-students-bulk-template.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleBulkStudentImport = async (e: FormEvent) => {
+    e.preventDefault();
+    setBulkBusy(true);
+    setBulkResult(null);
+    setError('');
+    try {
+      const lines = bulkCsvText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      if (lines.length < 2) {
+        setError('Please provide header row and at least one student row.');
+        setBulkBusy(false);
+        return;
+      }
+      const parseLine = (line: string) => {
+        const out: string[] = [];
+        let cur = '';
+        let inQ = false;
+        for (let i = 0; i < line.length; i += 1) {
+          const ch = line[i];
+          if (ch === '"') inQ = !inQ;
+          else if (ch === ',' && !inQ) {
+            out.push(cur.trim());
+            cur = '';
+          } else cur += ch;
+        }
+        out.push(cur.trim());
+        return out;
+      };
+      const headers = parseLine(lines[0]).map((h) => h.toLowerCase());
+      const rows = lines.slice(1).map((line) => {
+        const cols = parseLine(line);
+        const obj: Record<string, string> = {};
+        headers.forEach((h, idx) => {
+          obj[h] = cols[idx] ?? '';
+        });
+        return obj;
+      });
+      const res = await apiRequest<NonNullable<typeof bulkResult>>('/ims/students/bulk-import', {
+        method: 'POST',
+        body: JSON.stringify({
+          rows,
+          courseId: bulkCourseId ? Number(bulkCourseId) : null,
+          batchId: bulkBatchId ? Number(bulkBatchId) : null,
+        }),
+      });
+      setBulkResult(res.data);
+      await loadData();
+    } catch (err) {
+      setError(formatApiError(err, 'Bulk student import failed'));
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleBulkStatusUpdate = async (status: 'active' | 'inactive') => {
+    if (selectedIds.length === 0) return;
+    setBulkBusy(true);
+    setError('');
+    try {
+      await apiRequest('/ims/students/bulk-update', {
+        method: 'PATCH',
+        body: JSON.stringify({ studentIds: selectedIds, status }),
+      });
+      setSelectedIds([]);
+      await loadData();
+    } catch (err) {
+      setError(formatApiError(err, 'Bulk update failed'));
+    } finally {
+      setBulkBusy(false);
+    }
+  };
 
   usePageMeta('Students — TZP IMS');
 
@@ -273,6 +365,17 @@ export function ImsStudentsPage() {
           )}
           <button
             type="button"
+            onClick={() => {
+              setBulkResult(null);
+              setBulkImportOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#101C3A] px-4 py-2.5 text-xs font-extrabold text-[#FFC928] shadow-sm cursor-pointer"
+          >
+            <FileUp className="h-4 w-4" />
+            Bulk Import (Excel/CSV)
+          </button>
+          <button
+            type="button"
             onClick={() => setShowCreate(true)}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#F47721] hover:bg-[#D94506] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm cursor-pointer"
           >
@@ -336,6 +439,38 @@ export function ImsStudentsPage() {
         </select>
       </div>
 
+      {/* Bulk Selection Bar */}
+      {selectedIds.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#101C3A]/20 bg-[#FFF8EB] px-4 py-2.5 text-xs">
+          <span className="font-extrabold text-[#101C3A]">{selectedIds.length} students selected</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => void handleBulkStatusUpdate('active')}
+              className="rounded-lg bg-[#16A36A] px-3 py-1.5 font-bold text-white cursor-pointer"
+            >
+              Mark Active
+            </button>
+            <button
+              type="button"
+              disabled={bulkBusy}
+              onClick={() => void handleBulkStatusUpdate('inactive')}
+              className="rounded-lg bg-[#DC3545] px-3 py-1.5 font-bold text-white cursor-pointer"
+            >
+              Mark Inactive
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-bold text-slate-600 cursor-pointer"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Table */}
       <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
         {loading ? (
@@ -349,6 +484,14 @@ export function ImsStudentsPage() {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
                 <tr>
+                  <th className="px-3 py-3 w-8">
+                    <input
+                      type="checkbox"
+                      checked={students.length > 0 && selectedIds.length === students.length}
+                      onChange={(e) => setSelectedIds(e.target.checked ? students.map((st) => st.id) : [])}
+                      className="accent-[#F47721]"
+                    />
+                  </th>
                   <th className="px-4 py-3">Student ID</th>
                   <th className="px-4 py-3">Name &amp; Guardian</th>
                   <th className="px-4 py-3">Mobile</th>
@@ -360,6 +503,18 @@ export function ImsStudentsPage() {
               <tbody className="divide-y divide-slate-100">
                 {students.map((s) => (
                   <tr key={s.id} className="hover:bg-slate-50/70">
+                    <td className="px-3 py-3">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(s.id)}
+                        onChange={(e) =>
+                          setSelectedIds((prev) =>
+                            e.target.checked ? [...prev, s.id] : prev.filter((id) => id !== s.id)
+                          )
+                        }
+                        className="accent-[#F47721]"
+                      />
+                    </td>
                     <td className="px-4 py-3 font-mono text-xs font-bold text-[#F47721]">
                       {s.student_id}
                     </td>
@@ -868,6 +1023,106 @@ export function ImsStudentsPage() {
           students={idCardStudents}
           onClose={() => setIdCardStudents(null)}
         />
+      )}
+
+      {/* Bulk Import Students Modal */}
+      {bulkImportOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-extrabold text-[#101C3A]">Bulk Import Students (Excel / CSV)</h2>
+              <button type="button" onClick={() => setBulkImportOpen(false)}>
+                <X className="h-5 w-5 text-slate-400" />
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={downloadStudentCsvTemplate}
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#F47721] hover:underline cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Download Excel/CSV Template
+              </button>
+              <label className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs font-bold text-[#101C3A] cursor-pointer">
+                <FileUp className="h-3.5 w-3.5 text-[#F47721]" />
+                Choose .CSV File
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (f) setBulkCsvText(await f.text());
+                  }}
+                />
+              </label>
+            </div>
+            <form onSubmit={handleBulkStudentImport} className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <select
+                  value={bulkCourseId}
+                  onChange={(e) => {
+                    setBulkCourseId(e.target.value);
+                    setBulkBatchId('');
+                  }}
+                  className="rounded-xl border border-slate-300 px-3 py-2"
+                >
+                  <option value="">Optional Course</option>
+                  {courses.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+                <select
+                  value={bulkBatchId}
+                  onChange={(e) => setBulkBatchId(e.target.value)}
+                  className="rounded-xl border border-slate-300 px-3 py-2"
+                >
+                  <option value="">Optional Batch</option>
+                  {batches
+                    .filter((b) => !bulkCourseId || b.course_id === Number(bulkCourseId))
+                    .map((b) => (
+                      <option key={b.id} value={b.id}>{b.name}</option>
+                    ))}
+                </select>
+              </div>
+              <textarea
+                required
+                rows={6}
+                value={bulkCsvText}
+                onChange={(e) => setBulkCsvText(e.target.value)}
+                placeholder="Paste CSV rows here or choose a .csv file above..."
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono"
+              />
+              {bulkResult && (
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1">
+                  <p className="font-bold text-[#16A36A]">
+                    Imported: {bulkResult.importedCount} | Errors: {bulkResult.errorCount}
+                  </p>
+                  {bulkResult.errors.map((err, i) => (
+                    <p key={i} className="text-[#DC3545]">Row {err.row}: {err.message}</p>
+                  ))}
+                </div>
+              )}
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBulkImportOpen(false)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 font-bold"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={bulkBusy}
+                  className="rounded-xl bg-[#F47721] px-4 py-2 font-extrabold text-white cursor-pointer"
+                >
+                  {bulkBusy ? 'Importing...' : 'Run Bulk Import'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -8,21 +8,20 @@ import {
   FileSpreadsheet,
   GraduationCap,
   Home,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
-  Moon,
   Shield,
-  Sun,
   UserCog,
   Users,
   Wallet,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { useTheme } from '../../context/ThemeContext';
+import { apiRequest } from '../../services/apiClient';
 import { TzpLogo } from '../common/TzpLogo';
-import { LoadingState } from '../common/StateViews';
+import { ErrorBanner, LoadingState, SuccessBanner } from '../common/StateViews';
 import type { ImsRole } from '../../types';
 
 interface NavItem {
@@ -93,8 +92,12 @@ function getNavForRole(role: ImsRole): NavItem[] {
 
 export function ImsLayout({ allowedRoles }: { allowedRoles: ImsRole[] }) {
   const { user, checking, logout } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
+  const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [pwError, setPwError] = useState('');
+  const [pwSuccess, setPwSuccess] = useState('');
+  const [pwBusy, setPwBusy] = useState(false);
   const navigate = useNavigate();
 
   if (checking) {
@@ -253,11 +256,16 @@ export function ImsLayout({ allowedRoles }: { allowedRoles: ImsRole[] }) {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={toggleTheme}
-              aria-label="Toggle dark mode"
-              className="tzp-theme-btn rounded-xl border border-slate-200 bg-slate-50 p-2 text-[#101C3A] hover:bg-slate-100 cursor-pointer"
+              onClick={() => {
+                setPwOpen(true);
+                setPwError('');
+                setPwSuccess('');
+              }}
+              title="Change Password"
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-2.5 py-1.5 text-xs font-bold text-[#101C3A] cursor-pointer"
             >
-              {theme === 'dark' ? <Sun className="h-4 w-4 text-[#FFC928]" /> : <Moon className="h-4 w-4" />}
+              <KeyRound className="h-3.5 w-3.5 text-[#F4510B]" />
+              <span className="hidden sm:inline">Change Password</span>
             </button>
             <span className="hidden sm:inline-flex items-center rounded-xl bg-[#101C3A] px-3 py-1.5 text-xs font-extrabold text-[#FFC928]">
               {user.role}
@@ -269,6 +277,83 @@ export function ImsLayout({ allowedRoles }: { allowedRoles: ImsRole[] }) {
           <Outlet />
         </main>
       </div>
+
+      {pwOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-extrabold text-[#101C3A]">Change Password</h2>
+              <button type="button" onClick={() => setPwOpen(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            {pwError && <ErrorBanner message={pwError} />}
+            {pwSuccess && <SuccessBanner message={pwSuccess} />}
+            <form
+              onSubmit={async (ev) => {
+                ev.preventDefault();
+                setPwError('');
+                setPwSuccess('');
+                if (pwForm.newPassword !== pwForm.confirmPassword) {
+                  setPwError('New password and confirm password do not match.');
+                  return;
+                }
+                setPwBusy(true);
+                try {
+                  await apiRequest('/ims/auth/change-password', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      currentPassword: pwForm.currentPassword,
+                      newPassword: pwForm.newPassword,
+                    }),
+                  });
+                  setPwSuccess('Password updated successfully!');
+                  setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+                } catch (err) {
+                  setPwError(err instanceof Error ? err.message : 'Failed to change password');
+                } finally {
+                  setPwBusy(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <input
+                type="password"
+                required
+                value={pwForm.currentPassword}
+                onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })}
+                placeholder="Current Password *"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={pwForm.newPassword}
+                onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
+                placeholder="New Password (8+ chars, letters + numbers) *"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={pwForm.confirmPassword}
+                onChange={(e) => setPwForm({ ...pwForm, confirmPassword: e.target.value })}
+                placeholder="Confirm New Password *"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+              />
+              <button
+                type="submit"
+                disabled={pwBusy}
+                className="w-full rounded-xl bg-[#F4510B] px-4 py-2.5 text-xs font-extrabold text-white cursor-pointer"
+              >
+                {pwBusy ? 'Updating...' : 'Update Password'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
