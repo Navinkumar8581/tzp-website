@@ -5,6 +5,7 @@ import { validateBody } from '../middleware/validate.js';
 import {
   concessionCreateSchema,
   feeAccountCreateSchema,
+  feeAccountGrossUpdateSchema,
   feeStructureCreateSchema,
   feeStructureUpdateSchema,
   installmentUpdateSchema,
@@ -437,6 +438,197 @@ imsFeesRouter.post(
       });
 
       sendSuccess(res, { id: accountId, netPayable }, 201);
+    } catch (err) {
+      await conn.rollback().catch(() => {});
+      next(err);
+    } finally {
+      conn.release();
+    }
+  }
+);
+
+// Update Gross Fee & Recalculate Installments
+imsFeesRouter.patch(
+  '/accounts/:id',
+  requireRole('ADMIN'),
+  validateBody(feeAccountGrossUpdateSchema),
+  async (req, res, next) => {
+    const conn = await pool.getConnection();
+    try {
+      const accountId = Number(req.params.id);
+      const { grossFee, reason } = req.body as { grossFee: number; reason: string };
+
+      await conn.beginTransaction();
+
+      const [accRows] = await conn.query(
+        `SELECT * FROM student_fee_accounts WHERE id = ? FOR UPDATE`,
+        [accountId]
+      );
+      const acc = (
+        accRows as Array<{
+          id: number;
+          student_id: number;
+          gross_fee: string;
+          concession_amount: string;
+          total_paid: string;
+        }>
+      )[0];
+
+      if (!acc) {
+        await conn.rollback();
+        sendError(res, 404, 'Fee account not found.', 'NOT_FOUND');
+        return;
+      }
+
+      const concessionAmt = Number(acc.concession_amount);
+      const netPayable = Math.max(0, Math.round((grossFee - concessionAmt) * 100) / 100);
+      const totalPaid = Number(acc.total_paid);
+      const remainingBalance = Math.max(0, Math.round((netPayable - totalPaid) * 100) / 100);
+      const advanceAmount = Math.max(0, Math.round((totalPaid - netPayable) * 100) / 100);
+      const accStatus = remainingBalance === 0 ? 'Paid' : totalPaid > 0 ? 'Partial' : 'Pending';
+
+      await conn.query(
+        `UPDATE student_fee_accounts
+         SET gross_fee = ?, net_payable = ?, remaining_balance = ?, advance_amount = ?, status = ?
+         WHERE id = ?`,
+        [grossFee, netPayable, remainingBalance, advanceAmount, accStatus, accountId]
+      );
+
+      const [instRows] = await conn.query(
+        `SELECT id, due_date FROM fee_installments WHERE fee_account_id = ? ORDER BY installment_number ASC FOR UPDATE`,
+        [accountId]
+      );
+      const installments = instRows as Array<{ id: number; due_date: string }>;
+      const count = installments.length;
+      if (count > 0) {
+        const baseAmount = Math.floor((netPayable / count) * 100) / 100;
+        let allocatedDue = 0;
+        let poolLeft = totalPaid;
+        const todayStr = new Date().toISOString().slice(0, 10);
+
+        for (let i = 0; i < count; i += 1) {
+          const inst = installments[i];
+          const dueAmt =
+            i === count - 1
+              ? Math.round((netPayable - allocatedDue) * 100) / 100
+              : baseAmount;
+          allocatedDue += dueAmt;
+
+          const instPaid = Math.min(poolLeft, dueAmt);
+          poolLeft = Math.max(0, Math.round((poolLeft - instPaid) * 100) / 100);
+          const dueStr = String(inst.due_date).slice(0, 10);
+          const instStatus =
+            instPaid >= dueAmt
+              ? 'Paid'
+              : instPaid > 0
+                ? 'Partial'
+                : dueStr < todayStr
+                  ? 'Overdue'
+                  : 'Pending';
+
+          await conn.query(
+            `UPDATE fee_installments SET amount_due = ?, amount_paid = ?, status = ? WHERE id = ?`,
+            [dueAmt, instPaid, instStatus, inst.id]
+          );
+        }
+      }
+
+      await conn.query(
+        `INSERT INTO fee_adjustments (fee_account_id, adjustment_type, amount_delta, description, performed_by)
+         VALUES (?, 'gross_fee_correction', ?, ?, ?)`,
+        [
+          accountId,
+          Math.round((grossFee - Number(acc.gross_fee)) * 100) / 100,
+          `Gross fee updated from ₹${acc.gross_fee} to ₹${grossFee}: ${reason}`,
+          req.user!.id,
+        ]
+      );
+
+      await conn.commit();
+
+      await logAudit({
+        actorUserId: req.user!.id,
+        actorRole: req.user!.role,
+        actorEmail: req.user!.email ?? req.user!.username,
+        action: 'update_fee_account_gross_fee',
+        entityType: 'student_fee_account',
+        entityId: accountId,
+        oldValues: { grossFee: acc.gross_fee },
+        newValues: { grossFee, netPayable, reason },
+        ipAddress: req.ip,
+      });
+
+      sendSuccess(res, { message: 'Gross fee updated and installments recalculated.' });
+    } catch (err) {
+      await conn.rollback().catch(() => {});
+      next(err);
+    } finally {
+      conn.release();
+    }
+  }
+);
+
+// Delete Fee Account (when student leaves or created in error; requires no Completed payments)
+imsFeesRouter.delete(
+  '/accounts/:id',
+  requireRole('ADMIN'),
+  async (req, res, next) => {
+    const conn = await pool.getConnection();
+    try {
+      const accountId = Number(req.params.id);
+      await conn.beginTransaction();
+
+      const [accRows] = await conn.query(
+        `SELECT id, student_id, gross_fee, total_paid FROM student_fee_accounts WHERE id = ? FOR UPDATE`,
+        [accountId]
+      );
+      const acc = (
+        accRows as Array<{ id: number; student_id: number; gross_fee: string; total_paid: string }>
+      )[0];
+      if (!acc) {
+        await conn.rollback();
+        sendError(res, 404, 'Fee account not found.', 'NOT_FOUND');
+        return;
+      }
+
+      const [[activePay]] = (await conn.query(
+        `SELECT COUNT(*) AS cnt FROM fee_payments WHERE fee_account_id = ? AND status = 'Completed'`,
+        [accountId]
+      )) as [Array<{ cnt: number }>, unknown];
+
+      if (Number(activePay.cnt) > 0) {
+        await conn.rollback();
+        sendError(
+          res,
+          409,
+          'Cancel all active receipts on this account before deleting it.',
+          'ACTIVE_PAYMENTS_EXIST'
+        );
+        return;
+      }
+
+      await conn.query(`DELETE FROM fee_refunds WHERE fee_account_id = ?`, [accountId]);
+      await conn.query(`DELETE FROM fee_receipts WHERE fee_account_id = ?`, [accountId]);
+      await conn.query(`DELETE FROM fee_payments WHERE fee_account_id = ?`, [accountId]);
+      await conn.query(`DELETE FROM fee_adjustments WHERE fee_account_id = ?`, [accountId]);
+      await conn.query(`DELETE FROM fee_concessions WHERE fee_account_id = ?`, [accountId]);
+      await conn.query(`DELETE FROM fee_installments WHERE fee_account_id = ?`, [accountId]);
+      await conn.query(`DELETE FROM student_fee_accounts WHERE id = ?`, [accountId]);
+
+      await conn.commit();
+
+      await logAudit({
+        actorUserId: req.user!.id,
+        actorRole: req.user!.role,
+        actorEmail: req.user!.email ?? req.user!.username,
+        action: 'delete_fee_account',
+        entityType: 'student_fee_account',
+        entityId: accountId,
+        oldValues: { studentId: acc.student_id, grossFee: acc.gross_fee },
+        ipAddress: req.ip,
+      });
+
+      sendSuccess(res, { message: 'Fee account deleted.' });
     } catch (err) {
       await conn.rollback().catch(() => {});
       next(err);

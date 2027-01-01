@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { Banknote, FileText, Percent, Plus, Printer, Receipt, Search, X, XCircle } from 'lucide-react';
+import { Banknote, Edit3, FileText, Percent, Plus, Printer, Receipt, Search, Trash2, X, XCircle } from 'lucide-react';
 import { apiRequest } from '../../services/apiClient';
 import { ErrorBanner, LoadingState } from '../../components/common/StateViews';
 import { FeeReceiptModal, ReceiptViewData } from '../../components/ims/FeeReceiptModal';
@@ -84,6 +84,8 @@ export function ImsFeeCollectionPage() {
     valueInput: '',
     reason: '',
   });
+  const [grossEdit, setGrossEdit] = useState({ grossFee: '', reason: '' });
+  const [accountActionBusy, setAccountActionBusy] = useState(false);
 
   // Cancel Receipt Modal
   const [cancelTarget, setCancelTarget] = useState<{ receiptId: number; receiptNumber: string } | null>(null);
@@ -172,6 +174,7 @@ export function ImsFeeCollectionPage() {
     try {
       const res = await apiRequest<AccountDetailData>(`/ims/fees/accounts/${id}`);
       setDetail(res.data);
+      setGrossEdit({ grossFee: String(res.data.account.gross_fee), reason: '' });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load account details');
     }
@@ -265,6 +268,53 @@ export function ImsFeeCollectionPage() {
       await loadAccounts();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to cancel receipt');
+    }
+  };
+
+  const handleUpdateGrossFee = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!detail) return;
+    setError('');
+    setAccountActionBusy(true);
+    try {
+      await apiRequest(`/ims/fees/accounts/${detail.account.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          grossFee: Number(grossEdit.grossFee),
+          reason: grossEdit.reason.trim(),
+        }),
+      });
+      setGrossEdit((prev) => ({ ...prev, reason: '' }));
+      await openDetail(detail.account.id);
+      await loadAccounts();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update gross fee');
+    } finally {
+      setAccountActionBusy(false);
+    }
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!detail) return;
+    if (
+      !window.confirm(
+        `Delete fee account for ${detail.account.student_name} (${detail.account.course_name})? This cannot be undone.`
+      )
+    ) {
+      return;
+    }
+    setError('');
+    setAccountActionBusy(true);
+    try {
+      await apiRequest(`/ims/fees/accounts/${detail.account.id}`, {
+        method: 'DELETE',
+      });
+      setDetail(null);
+      await loadAccounts();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete fee account');
+    } finally {
+      setAccountActionBusy(false);
     }
   };
 
@@ -499,12 +549,64 @@ export function ImsFeeCollectionPage() {
                   {Number(detail.account.remaining_balance).toLocaleString('en-IN')}
                 </p>
               </div>
-              <button type="button" onClick={() => setDetail(null)}>
-                <X className="h-5 w-5 text-slate-400" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={accountActionBusy}
+                  onClick={() => void handleDeleteAccount()}
+                  className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-bold text-[#DC3545] hover:bg-red-50 cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete Account
+                </button>
+                <button type="button" onClick={() => setDetail(null)}>
+                  <X className="h-5 w-5 text-slate-400" />
+                </button>
+              </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 space-y-6 text-xs">
+              {/* Edit Gross Fee (Fix Wrong Custom Amount) */}
+              <form
+                onSubmit={handleUpdateGrossFee}
+                className="rounded-xl border border-[#101C3A]/15 bg-white p-4 space-y-2.5"
+              >
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-extrabold text-[#101C3A] flex items-center gap-1.5">
+                    <Edit3 className="h-4 w-4 text-[#F47721]" />
+                    Edit Gross Fee (Recalculates All Installments)
+                  </h3>
+                  <span className="text-[11px] font-bold text-slate-500">
+                    Current Gross: ₹{Number(detail.account.gross_fee).toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    required
+                    value={grossEdit.grossFee}
+                    onChange={(e) => setGrossEdit({ ...grossEdit, grossFee: e.target.value })}
+                    placeholder="New Gross Fee (₹) *"
+                    className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold"
+                  />
+                  <input
+                    required
+                    value={grossEdit.reason}
+                    onChange={(e) => setGrossEdit({ ...grossEdit, reason: e.target.value })}
+                    placeholder="Reason (e.g. Entered monthly instead of yearly) *"
+                    className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    disabled={accountActionBusy}
+                    className="rounded-xl bg-[#101C3A] px-4 py-2 text-xs font-extrabold text-[#FFC928] cursor-pointer"
+                  >
+                    {accountActionBusy ? 'Updating...' : 'Update Gross Fee'}
+                  </button>
+                </div>
+              </form>
               {/* Collect Payment Form */}
               <form
                 onSubmit={handleCollectPayment}

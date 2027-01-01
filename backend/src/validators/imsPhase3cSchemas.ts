@@ -83,3 +83,8 @@ export const refundCreateSchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional(),
 });
+
+export const feeAccountGrossUpdateSchema = z.object({
+  grossFee: z.coerce.number().min(0, 'Gross fee cannot be negative'),
+  reason: z.string().trim().min(2, 'Reason is required').max(255),
+});
